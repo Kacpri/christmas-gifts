@@ -1262,18 +1262,19 @@ function WishCard({
   gripListeners?: SyntheticListenerMap;
 }) {
   const purchased = wish.reservation?.state === "purchased";
+  const hasSide = isParent || wish.imageUrl;
   return (
     <li
       ref={liRef}
       style={liStyle}
       className={`grid items-start gap-3 rounded-[14px] bg-surface p-3 ${
-        isParent || wish.imageUrl
-          ? "grid-cols-[minmax(0,1fr)_auto]"
-          : "grid-cols-[minmax(0,1fr)]"
+        hasSide
+          ? "grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,1fr)_auto_auto]"
+          : "grid-cols-[minmax(0,1fr)] md:grid-cols-[minmax(0,1fr)_auto]"
       } ${liClassName ?? ""}`}
     >
-      <div className="flex min-w-0 flex-col gap-1.5">
-        <div className="flex items-start gap-2">
+      <div className="col-start-1 row-start-1 flex min-w-0 flex-col gap-1.5">
+        <div className="flex items-center gap-2">
           {isParent && (
             <button
               type="button"
@@ -1282,7 +1283,7 @@ function WishCard({
               onClick={(e) => e.stopPropagation()}
               aria-label={`Przesuń życzenie: ${wish.text}`}
               title="Przesuń"
-              className="group/grip flex h-10 w-10 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg text-muted transition-colors duration-150 pointer-fine:hover:text-ink active:cursor-grabbing"
+              className="group/grip flex h-6 w-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg text-muted transition-colors duration-150 pointer-fine:hover:text-ink active:cursor-grabbing"
             >
               <span className="inline-flex motion-reduce:animate-none pointer-fine:group-hover/grip:animate-[grip-nudge_350ms_ease-out]">
                 <GripIcon />
@@ -1290,7 +1291,7 @@ function WishCard({
             </button>
           )}
           <span
-            className={`mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold ${
+            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold ${
               index === 0 ? "bg-accent text-white" : "bg-mist text-muted"
             }`}
           >
@@ -1321,14 +1322,9 @@ function WishCard({
             <WishPrice price={wish.price} purchased={purchased} />
           </div>
         )}
-        <ReservationControls
-          wish={wish}
-          onOptimistic={onOptimistic}
-          onOpenChat={onOpenChat}
-        />
       </div>
-      {(isParent || wish.imageUrl) && (
-        <div className="flex flex-col items-center gap-1.5">
+      {hasSide && (
+        <div className="col-start-2 row-start-1 flex flex-col items-center gap-1.5">
           {isParent && (
             <button
               type="button"
@@ -1351,6 +1347,19 @@ function WishCard({
           )}
         </div>
       )}
+      <div
+        className={
+          hasSide
+            ? "col-start-1 row-start-2 md:col-start-3 md:row-start-1"
+            : "col-start-1 row-start-2 md:col-start-2 md:row-start-1"
+        }
+      >
+        <ReservationControls
+          wish={wish}
+          onOptimistic={onOptimistic}
+          onOpenChat={onOpenChat}
+        />
+      </div>
     </li>
   );
 }
@@ -1517,7 +1526,7 @@ function ReservationControls({
             reserveAction(fd());
           }}
           disabled={reservePending}
-          className="inline-flex min-h-[44px] max-md:flex-1 items-center justify-center gap-1.5 rounded-lg bg-accent px-3 text-[13px] font-semibold text-white hover:bg-accent/90 disabled:bg-sage-150 disabled:text-accent-deep"
+          className="inline-flex max-md:flex-1 items-center justify-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-accent/90 disabled:bg-sage-150 disabled:text-accent-deep"
         >
           {reservePending && <SpinnerIcon />}
           Zarezerwuj
@@ -1535,7 +1544,7 @@ function ReservationControls({
             reserveAction(fd(true));
           }}
           disabled={reservePending}
-          className="inline-flex min-h-[44px] max-md:flex-1 items-center justify-center gap-1.5 rounded-lg border border-input-line bg-surface px-3 text-[13px] font-semibold text-ink hover:bg-mist disabled:opacity-50"
+          className="inline-flex max-md:flex-1 items-center justify-center gap-1.5 rounded-lg border border-input-line bg-surface px-3 py-1.5 text-[13px] font-semibold text-ink hover:bg-mist disabled:opacity-50"
         >
           {reservePending && <SpinnerIcon />}
           Anonimowo
