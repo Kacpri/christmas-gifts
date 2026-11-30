@@ -43,6 +43,7 @@ import {
   type ActionResult,
 } from "@/app/actions";
 import { Avatar } from "@/components/avatar";
+import { Lightbox } from "@/components/lightbox";
 import { useCollapse } from "@/lib/use-collapse";
 import { AvatarCropDialog } from "@/components/avatar-crop-dialog";
 import { BottomSheet } from "@/components/bottom-sheet";
@@ -1213,6 +1214,30 @@ function ChildDetail({
   );
 }
 
+function WishThumb({ wish }: { wish: ChildWish }) {
+  const [open, setOpen] = useState(false);
+  if (!wish.imageUrl) return null;
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label={`Zobacz zdjęcie: ${wish.text}`}
+        className="shrink-0 cursor-pointer overflow-hidden rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+      >
+        <img
+          src={wish.imageUrl}
+          alt=""
+          className="h-[52px] w-[52px] object-cover"
+        />
+      </button>
+      {open && (
+        <Lightbox src={wish.imageUrl} onClose={() => setOpen(false)} />
+      )}
+    </>
+  );
+}
+
 function ChildWishRow({
   wish,
   index,
@@ -1229,13 +1254,7 @@ function ChildWishRow({
     <li className="flex flex-col gap-2 rounded-[10px] bg-surface px-3.5 py-3">
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2.5">
-          {wish.imageUrl && (
-            <img
-              src={wish.imageUrl}
-              alt=""
-              className="h-[52px] w-[52px] shrink-0 rounded-lg object-cover"
-            />
-          )}
+          {wish.imageUrl && <WishThumb wish={wish} />}
           <span className="min-w-0 text-[15px] leading-snug">
             <span className="select-none font-medium text-[#4a5c50] dark:text-muted">
               {index + 1}.
@@ -1339,13 +1358,7 @@ function SortableChildWishRow({
             <GripIcon />
           </span>
         </button>
-        {wish.imageUrl && (
-          <img
-            src={wish.imageUrl}
-            alt=""
-            className="h-[52px] w-[52px] shrink-0 rounded-lg object-cover"
-          />
-        )}
+        {wish.imageUrl && <WishThumb wish={wish} />}
         <span className="min-w-0 flex-1 text-[15px] leading-snug">
           <span className="select-none font-medium text-[#4a5c50] dark:text-muted">
             {index + 1}.
@@ -1650,15 +1663,36 @@ function AddChildWishForm({
 }) {
   const [state, action, pending] = useActionState(addChildWish, empty);
   const isDesktop = useMediaQuery("(min-width: 768px)");
+  const photoInputRef = useRef<HTMLInputElement>(null);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
 
   useEffect(() => {
     if (state.ok) {
       setText("");
       setLink("");
       setPrice("");
+      if (photoInputRef.current) photoInputRef.current.value = "";
+      if (photoPreview) URL.revokeObjectURL(photoPreview);
+      setPhotoPreview(null);
       onClose();
     }
-  }, [state, onClose, setText, setLink, setPrice]);
+  }, [state, onClose, setText, setLink, setPrice, photoPreview]);
+
+  const onPhotoChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0] ?? null;
+    setPhotoPreview((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return f ? URL.createObjectURL(f) : null;
+    });
+  };
+
+  const clearPhoto = () => {
+    if (photoInputRef.current) photoInputRef.current.value = "";
+    setPhotoPreview((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return null;
+    });
+  };
 
   return (
     <form
@@ -1723,6 +1757,46 @@ function AddChildWishForm({
           />
         </div>
       </div>
+      <div className="flex flex-col gap-1.5">
+        <span className="text-[13px] font-medium text-faint">
+          Zdjęcie (opcjonalnie)
+        </span>
+        <div className="flex flex-wrap items-center gap-3">
+          <label
+            htmlFor="child-wish-add-photo"
+            className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-input-line bg-surface px-3.5 py-2.5 text-sm font-medium text-ink hover:bg-mist"
+          >
+            <ImageIcon />
+            Wybierz zdjęcie
+          </label>
+          <input
+            ref={photoInputRef}
+            id="child-wish-add-photo"
+            name="photo"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={onPhotoChange}
+            className="sr-only"
+          />
+          {photoPreview && (
+            <div className="relative">
+              <img
+                src={photoPreview}
+                alt=""
+                className="h-[52px] w-[52px] rounded-lg object-cover"
+              />
+              <button
+                type="button"
+                onClick={clearPhoto}
+                aria-label="Usuń zdjęcie"
+                className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-ink text-surface"
+              >
+                <XIcon />
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
       <div className="flex items-center gap-3">
         <button
           type="submit"
@@ -1771,10 +1845,29 @@ function EditChildWishForm({
   const [price, setPrice] = useState(
     wish.price != null ? String(wish.price) : ""
   );
+  const photoInputRef = useRef<HTMLInputElement>(null);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const [removePhoto, setRemovePhoto] = useState(false);
 
   useEffect(() => {
     if (state.ok) onCancel();
   }, [state, onCancel]);
+
+  const onPhotoChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0] ?? null;
+    setPhotoPreview((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return f ? URL.createObjectURL(f) : null;
+    });
+  };
+
+  const clearPhoto = () => {
+    if (photoInputRef.current) photoInputRef.current.value = "";
+    setPhotoPreview((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return null;
+    });
+  };
 
   return (
     <form
@@ -1836,6 +1929,65 @@ function EditChildWishForm({
             autoComplete="off"
             className="w-full rounded-xl border border-input-line bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-placeholder"
           />
+        </div>
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <span className="text-[13px] font-medium text-faint">Zdjęcie</span>
+        <div className="flex flex-wrap items-center gap-3">
+          <label
+            htmlFor={`child-wish-edit-photo-${wish.id}`}
+            className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-input-line bg-surface px-3.5 py-2.5 text-sm font-medium text-ink hover:bg-mist"
+          >
+            <ImageIcon />
+            {photoPreview ? "Zmień zdjęcie" : "Wybierz zdjęcie"}
+          </label>
+          <input
+            ref={photoInputRef}
+            id={`child-wish-edit-photo-${wish.id}`}
+            name="photo"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={onPhotoChange}
+            className="sr-only"
+          />
+          {photoPreview ? (
+            <div className="relative">
+              <img
+                src={photoPreview}
+                alt=""
+                className="h-[52px] w-[52px] rounded-lg object-cover"
+              />
+              <button
+                type="button"
+                onClick={clearPhoto}
+                aria-label="Cofnij wybór zdjęcia"
+                className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-ink text-surface"
+              >
+                <XIcon />
+              </button>
+            </div>
+          ) : (
+            wish.imageUrl && (
+              <img
+                src={wish.imageUrl}
+                alt=""
+                className="h-[52px] w-[52px] rounded-lg object-cover"
+              />
+            )
+          )}
+          {wish.imageUrl && (
+            <label className="flex cursor-pointer items-center gap-2 text-sm text-ink">
+              <input
+                type="checkbox"
+                name="remove_photo"
+                value="1"
+                checked={removePhoto}
+                onChange={(e) => setRemovePhoto(e.target.checked)}
+                className="h-4 w-4 accent-accent"
+              />
+              Usuń zdjęcie
+            </label>
+          )}
         </div>
       </div>
       <div className="flex items-center gap-3">
@@ -2155,6 +2307,25 @@ function ImageIcon() {
       <rect x="3" y="3" width="18" height="18" rx="2" />
       <circle cx="9" cy="9" r="2" />
       <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
+    </svg>
+  );
+}
+
+function XIcon() {
+  return (
+    <svg
+      width="12"
+      height="12"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M18 6 6 18" />
+      <path d="m6 6 12 12" />
     </svg>
   );
 }

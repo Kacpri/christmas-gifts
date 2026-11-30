@@ -12,6 +12,7 @@ import { createPortal } from "react-dom";
 
 import { type ActionResult } from "@/app/actions";
 import { ConfirmDialog, type ConfirmState } from "@/components/confirm-dialog";
+import { Lightbox } from "@/components/lightbox";
 import { timeOf } from "@/lib/format";
 import { REACTION_EMOJIS, type ReactionGroup } from "@/lib/reactions";
 import { useMediaQuery } from "@/lib/use-media-query";
@@ -160,15 +161,6 @@ function MessageBubbleBase({
       window.removeEventListener("scroll", onScroll, true);
     };
   }, [menu, picker]);
-
-  useEffect(() => {
-    if (!lightbox) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setLightbox(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [lightbox]);
 
   const canMenu = isOwn && !message.deleted && !editing;
 
@@ -534,17 +526,7 @@ function MessageBubbleBase({
           document.body
         )}
       {lightbox && message.imageUrl && (
-        <div
-          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/85 p-4"
-          onClick={() => setLightbox(false)}
-          role="presentation"
-        >
-          <img
-            src={message.imageUrl}
-            alt=""
-            className="max-h-full max-w-full rounded-lg"
-          />
-        </div>
+        <Lightbox src={message.imageUrl} onClose={() => setLightbox(false)} />
       )}
 
       <ConfirmDialog state={confirm} onClose={() => setConfirm(null)} />

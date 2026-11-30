@@ -1859,6 +1859,35 @@ async function removeWishImage(
   await supabase.storage.from("wish-images").remove([imagePath]);
 }
 
+function validateWishPhoto(photo: FormDataEntryValue | null): string | null {
+  if (!(photo instanceof Blob) || photo.size === 0) return null;
+  if (!WISH_IMAGE_EXT[photo.type]) {
+    return "Dozwolone formaty: JPG, PNG, WebP.";
+  }
+  if (photo.size > WISH_IMAGE_MAX_BYTES) {
+    return "Zdjęcie może mieć maks. 4 MB.";
+  }
+  return null;
+}
+
+async function storeWishPhoto(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  childId: number,
+  wishId: number,
+  photo: Blob
+): Promise<string | null> {
+  const ext = WISH_IMAGE_EXT[photo.type];
+  if (!ext) return null;
+  const path = `${childId}/${wishId}-${Date.now().toString(36)}-${Math.random()
+    .toString(36)
+    .slice(2, 10)}.${ext}`;
+  const { error } = await supabase.storage
+    .from("wish-images")
+    .upload(path, photo, { contentType: photo.type });
+  if (error) return null;
+  return path;
+}
+
 export async function addChildWish(
   _prev: ActionResult,
   formData: FormData
@@ -1883,6 +1912,9 @@ export async function addChildWish(
     return { ok: false, error: "Cena musi być dodatnią liczbą." };
   }
   const price = parsedPrice.kind === "value" ? parsedPrice.grosze / 100 : null;
+  const photo = formData.get("photo");
+  const photoError = validateWishPhoto(photo);
+  if (photoError) return { ok: false, error: photoError };
   const { data: top } = await supabase
     .from("child_wishes")
     .select("pos")
@@ -1902,13 +1934,23 @@ export async function addChildWish(
     .select("id")
     .single();
   if (error) return { ok: false, error: error.message };
-  if (link && inserted) {
-    const img = await fetchWishImage(supabase, childId, inserted.id, link);
-    if (img.path) {
-      await supabase
-        .from("child_wishes")
-        .update({ image_path: img.path })
-        .eq("id", inserted.id);
+  if (inserted) {
+    if (photo instanceof Blob && photo.size > 0) {
+      const path = await storeWishPhoto(supabase, childId, inserted.id, photo);
+      if (path) {
+        await supabase
+          .from("child_wishes")
+          .update({ image_path: path, image_source: "upload" })
+          .eq("id", inserted.id);
+      }
+    } else if (link) {
+      const img = await fetchWishImage(supabase, childId, inserted.id, link);
+      if (img.path) {
+        await supabase
+          .from("child_wishes")
+          .update({ image_path: img.path, image_source: "og" })
+          .eq("id", inserted.id);
+      }
     }
   }
   revalidatePath("/");
@@ -1929,7 +1971,7 @@ export async function editChildWish(
   }
   const { data: wishRow } = await supabase
     .from("child_wishes")
-    .select("child_id, link, image_path")
+    .select("child_id, link, image_path, image_source")
     .eq("id", id)
     .maybeSingle();
   if (!wishRow) return { ok: false, error: "Nieprawidłowe życzenie." };
@@ -1945,23 +1987,47 @@ export async function editChildWish(
     return { ok: false, error: "Cena musi być dodatnią liczbą." };
   }
   const price = parsedPrice.kind === "value" ? parsedPrice.grosze / 100 : null;
+  const photo = formData.get("photo");
+  const photoError = validateWishPhoto(photo);
+  if (photoError) return { ok: false, error: photoError };
+  const removePhoto = formData.get("remove_photo") === "1";
   const { error } = await supabase
     .from("child_wishes")
     .update({ text, link: link || null, price })
     .eq("id", id);
   if (error) return { ok: false, error: error.message };
-  const newLink = link || null;
-  if (newLink !== (wishRow.link ?? null)) {
-    await removeWishImage(supabase, wishRow.image_path);
-    let imagePath: string | null = null;
-    if (newLink) {
-      const img = await fetchWishImage(supabase, wishRow.child_id, id, newLink);
-      if (img.path) imagePath = img.path;
+  if (photo instanceof Blob && photo.size > 0) {
+    const path = await storeWishPhoto(supabase, wishRow.child_id, id, photo);
+    if (path) {
+      await removeWishImage(supabase, wishRow.image_path);
+      await supabase
+        .from("child_wishes")
+        .update({ image_path: path, image_source: "upload" })
+        .eq("id", id);
     }
+  } else if (removePhoto) {
+    await removeWishImage(supabase, wishRow.image_path);
     await supabase
       .from("child_wishes")
-      .update({ image_path: imagePath })
+      .update({ image_path: null, image_source: null })
       .eq("id", id);
+  } else {
+    const newLink = link || null;
+    if (newLink !== (wishRow.link ?? null) && wishRow.image_source !== "upload") {
+      await removeWishImage(supabase, wishRow.image_path);
+      let imagePath: string | null = null;
+      if (newLink) {
+        const img = await fetchWishImage(supabase, wishRow.child_id, id, newLink);
+        if (img.path) imagePath = img.path;
+      }
+      await supabase
+        .from("child_wishes")
+        .update({
+          image_path: imagePath,
+          image_source: imagePath ? "og" : null,
+        })
+        .eq("id", id);
+    }
   }
   revalidatePath("/");
   return { ok: true };
@@ -2001,7 +2067,7 @@ export async function fetchChildWishImage(
   await removeWishImage(supabase, wishRow.image_path);
   const { error } = await supabase
     .from("child_wishes")
-    .update({ image_path: img.path })
+    .update({ image_path: img.path, image_source: "og" })
     .eq("id", id);
   if (error) return { ok: false, error: error.message };
   revalidatePath("/");
