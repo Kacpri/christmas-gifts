@@ -445,8 +445,9 @@ function ExternalLinkIcon() {
       strokeLinejoin="round"
       aria-hidden
     >
-      <path d="M7 17L17 7" />
-      <path d="M8 7h9v9" />
+      <path d="M15 3h6v6" />
+      <path d="M10 14 21 3" />
+      <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
     </svg>
   );
 }
@@ -1155,34 +1156,40 @@ function GiftsBody({
 }
 
 function GiftWishRow({ wish, index }: { wish: Wish; index: number }) {
-  const rowClass =
-    "flex min-h-[60px] items-center justify-between gap-3 rounded-[10px] bg-surface px-3.5 py-3";
-  const name = (
+  const cardClass = "grid items-start gap-1.5 rounded-[14px] bg-surface p-3";
+  const inner = (
     <>
-      <span className="block text-[15px] leading-snug">
-        <span className="select-none font-medium text-[#4a5c50] dark:text-muted">
-          {index + 1}.
-        </span>{" "}
-        <span className="font-semibold text-ink">{wish.text}</span>
-      </span>
-      {wish.link && (
-        <span className="mt-1 flex items-center gap-1 text-[13px] font-semibold text-[#14532d] dark:text-list-ink">
-          Zobacz w sklepie
-          <ExternalLinkIcon />
+      <div className="flex items-start gap-2">
+        <span
+          className={`mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold ${
+            index === 0 ? "bg-accent text-white" : "bg-mist text-muted"
+          }`}
+        >
+          {index + 1}
         </span>
-      )}
+        <span className="min-w-0 text-[15px] font-semibold leading-snug text-ink">
+          {wish.text}
+        </span>
+      </div>
+      <div className="flex min-w-0 flex-col gap-1.5 pl-7">
+        {wish.link && (
+          <span className="inline-flex w-fit items-center gap-1.5 rounded-lg border border-accent bg-surface px-2 py-0.5 text-[13px] font-semibold text-[#14532d] dark:text-list-ink">
+            Zobacz w sklepie
+            <ExternalLinkIcon />
+          </span>
+        )}
+        {wish.price != null ? (
+          <span className="whitespace-nowrap text-base font-semibold tabular-nums text-[#15251b] dark:text-ink">
+            {formatPrice(wish.price)}
+          </span>
+        ) : (
+          <span className="inline-flex w-fit items-center rounded-full bg-mist px-2 py-0.5 text-xs font-medium text-muted">
+            Cena nieznana
+          </span>
+        )}
+      </div>
     </>
   );
-  const price =
-    wish.price != null ? (
-      <span className="shrink-0 whitespace-nowrap text-base font-semibold tabular-nums text-[#15251b] dark:text-ink">
-        {formatPrice(wish.price)}
-      </span>
-    ) : (
-      <span className="shrink-0 whitespace-nowrap text-[13px] text-[#4a5c50] dark:text-muted">
-        Brak ceny
-      </span>
-    );
   if (wish.link) {
     return (
       <li>
@@ -1190,20 +1197,16 @@ function GiftWishRow({ wish, index }: { wish: Wish; index: number }) {
           href={wish.link}
           target="_blank"
           rel="noopener noreferrer"
-          className={`${rowClass} transition-colors hover:bg-[#f3f8f4] dark:hover:bg-sage-150 focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-[#1d6b3d] focus-visible:outline-offset-2`}
+          className={`${cardClass} transition-colors hover:bg-[#f3f8f4] dark:hover:bg-sage-150 focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-[#1d6b3d] focus-visible:outline-offset-2`}
         >
-          <span className="min-w-0">{name}</span>
-          {price}
+          {inner}
         </a>
       </li>
     );
   }
   return (
     <li>
-      <div className={rowClass}>
-        <span className="min-w-0">{name}</span>
-        {price}
-      </div>
+      <div className={cardClass}>{inner}</div>
     </li>
   );
 }

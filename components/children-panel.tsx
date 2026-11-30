@@ -1285,7 +1285,11 @@ function WishCard({
       </div>
       <div className="flex min-w-0 flex-col gap-1.5">
         <div className="flex items-start gap-2">
-          <span className="mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-mist text-[11px] font-semibold text-muted">
+          <span
+            className={`mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold ${
+              index === 0 ? "bg-accent text-white" : "bg-mist text-muted"
+            }`}
+          >
             {index + 1}
           </span>
           <span
@@ -1303,7 +1307,7 @@ function WishCard({
               target="_blank"
               rel="noopener noreferrer"
               onClick={(e) => e.stopPropagation()}
-              className="flex w-fit items-center gap-1 text-[13px] font-medium text-[#4a5c50] dark:text-muted"
+              className="inline-flex w-fit items-center gap-1.5 rounded-lg border border-accent bg-surface px-2 py-0.5 text-[13px] font-semibold text-[#14532d] dark:text-list-ink"
             >
               Zobacz w sklepie
               <ExternalLinkIcon />
@@ -2094,8 +2098,9 @@ function ExternalLinkIcon() {
       strokeLinejoin="round"
       aria-hidden
     >
-      <path d="M7 17L17 7" />
-      <path d="M8 7h9v9" />
+      <path d="M15 3h6v6" />
+      <path d="M10 14 21 3" />
+      <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
     </svg>
   );
 }
