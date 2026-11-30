@@ -1225,9 +1225,9 @@ function WishThumb({ wish }: { wish: ChildWish }) {
         type="button"
         onClick={() => setOpen(true)}
         aria-label={`Zobacz zdjęcie: ${wish.text}`}
-        className="h-24 w-24 cursor-pointer overflow-hidden rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        className="h-full w-full cursor-pointer overflow-hidden rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-accent md:absolute md:inset-0"
       >
-        <img src={wish.imageUrl ?? ""} alt="" className="h-24 w-24 object-contain" />
+        <img src={wish.imageUrl ?? ""} alt="" className="h-full w-full object-contain md:object-cover" />
       </button>
       {open && wish.imageUrl && (
         <Lightbox src={wish.imageUrl} onClose={() => setOpen(false)} />
@@ -1262,18 +1262,24 @@ function WishCard({
   gripListeners?: SyntheticListenerMap;
 }) {
   const purchased = wish.reservation?.state === "purchased";
-  const hasSide = isParent || wish.imageUrl;
+  const r = wish.reservation;
+  const hasImage = wish.imageUrl != null;
+  const hasSide = isParent || hasImage;
+  const showPill = r != null && !r.isMine;
+  const showBottom = wish.price != null || wish.link != null || showPill;
   return (
     <li
       ref={liRef}
       style={liStyle}
       className={`grid items-start gap-3 rounded-[14px] bg-surface p-3 ${
-        hasSide
-          ? "grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,1fr)_auto_auto]"
-          : "grid-cols-[minmax(0,1fr)] md:grid-cols-[minmax(0,1fr)_auto]"
+        isParent
+          ? "grid-cols-[minmax(0,1fr)_auto]"
+          : hasImage
+            ? "grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,1fr)_auto_auto]"
+            : "grid-cols-[minmax(0,1fr)] md:grid-cols-[minmax(0,1fr)_auto]"
       } ${liClassName ?? ""}`}
     >
-      <div className="col-start-1 row-start-1 flex min-w-0 flex-col gap-1.5">
+      <div className="col-start-1 row-start-1 flex min-w-0 flex-col gap-1.5 md:self-stretch md:justify-between">
         <div className="flex items-center gap-2">
           {isParent && (
             <button
@@ -1305,26 +1311,32 @@ function WishCard({
             {wish.text}
           </span>
         </div>
-        {(wish.link || wish.price != null) && (
-          <div className="flex min-w-0 flex-wrap items-center gap-3">
-            {wish.link && (
-              <a
-                href={wish.link}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={(e) => e.stopPropagation()}
-                className="inline-flex w-fit items-center gap-1.5 rounded-lg border border-accent bg-surface px-2 py-0.5 text-[13px] font-semibold text-[#14532d] dark:text-list-ink"
-              >
-                Zobacz w sklepie
-                <ExternalLinkIcon />
-              </a>
-            )}
+        {showBottom && (
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             <WishPrice price={wish.price} purchased={purchased} />
+            {wish.link && (
+              <>
+                {wish.price != null && (
+                  <span className="shrink-0 text-[13px] text-muted">·</span>
+                )}
+                <a
+                  href={wish.link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => e.stopPropagation()}
+                  className="inline-flex w-fit items-center gap-1.5 text-[13px] font-medium text-[#4a5c50] transition-colors duration-150 hover:text-ink dark:text-muted"
+                >
+                  Zobacz w sklepie
+                  <ExternalLinkIcon />
+                </a>
+              </>
+            )}
+            {showPill && <ReservationPill reservation={r} />}
           </div>
         )}
       </div>
       {hasSide && (
-        <div className="col-start-2 row-start-1 flex flex-col items-center gap-1.5">
+        <div className="col-start-2 row-start-1 flex flex-col items-center gap-1.5 self-stretch md:flex-row md:items-stretch">
           {isParent && (
             <button
               type="button"
@@ -1333,33 +1345,35 @@ function WishCard({
                 onMenu?.(wish);
               }}
               aria-label={`Opcje życzenia: ${wish.text}`}
-              className="group/btn flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted transition-colors duration-150 pointer-fine:hover:text-ink"
+              className="group/btn order-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted transition-colors duration-150 pointer-fine:hover:text-ink md:order-2 md:self-center"
             >
               <span className="inline-flex transition-transform duration-150 ease-out pointer-fine:group-hover/btn:scale-[1.2] motion-reduce:transition-none">
                 <MoreIcon />
               </span>
             </button>
           )}
-          {wish.imageUrl && (
-            <div className="h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-white dark:bg-sage-100">
+          {hasImage && (
+            <div className="order-2 h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-white dark:bg-sage-100 md:order-1 md:relative md:h-auto">
               <WishThumb wish={wish} />
             </div>
           )}
         </div>
       )}
-      <div
-        className={
-          hasSide
-            ? "col-start-1 row-start-2 md:col-start-3 md:row-start-1"
-            : "col-start-1 row-start-2 md:col-start-2 md:row-start-1"
-        }
-      >
-        <ReservationControls
-          wish={wish}
-          onOptimistic={onOptimistic}
-          onOpenChat={onOpenChat}
-        />
-      </div>
+      {!isParent && (
+        <div
+          className={
+            hasImage
+              ? "col-start-1 row-start-2 md:col-start-3 md:row-start-1"
+              : "col-start-1 row-start-2 md:col-start-2 md:row-start-1"
+          }
+        >
+          <ReservationControls
+            wish={wish}
+            onOptimistic={onOptimistic}
+            onOpenChat={onOpenChat}
+          />
+        </div>
+      )}
     </li>
   );
 }
@@ -1510,7 +1524,7 @@ function ReservationControls({
   if (!r) {
     return (
       <span
-        className="flex flex-1 flex-wrap items-center gap-2"
+        className="flex flex-wrap items-center gap-2 md:flex-col md:items-stretch"
         onClick={(e) => e.stopPropagation()}
       >
         <button
@@ -1559,7 +1573,7 @@ function ReservationControls({
   if (r.isMine && r.state === "reserved") {
     return (
       <span
-        className="flex flex-1 flex-wrap items-center gap-2"
+        className="flex flex-wrap items-center gap-2 md:flex-col md:items-stretch"
         onClick={(e) => e.stopPropagation()}
       >
         <button
@@ -1611,10 +1625,10 @@ function ReservationControls({
   if (r.isMine && r.state === "purchased") {
     return (
       <span
-        className="flex flex-1 flex-wrap items-center gap-2"
+        className="flex flex-wrap items-center gap-2 md:flex-col md:items-stretch"
         onClick={(e) => e.stopPropagation()}
       >
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-sage-200 px-2.5 py-1 text-xs font-bold text-list-ink">
+        <span           className="inline-flex items-center gap-1.5 rounded-full bg-sage-200 px-2.5 py-1 text-xs font-bold text-list-ink md:self-start">
           <CheckIcon />
           Kupiony
         </span>
@@ -1648,17 +1662,21 @@ function ReservationControls({
     );
   }
 
+  return null;
+}
+
+function ReservationPill({ reservation }: { reservation: ChildReservation }) {
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${
-        r.state === "purchased"
+        reservation.state === "purchased"
           ? "bg-sage-200 text-list-ink"
           : "bg-honey-200 text-honey-800"
       }`}
     >
-      {r.state === "purchased" ? <CheckIcon /> : <LockIcon />}
-      {r.state === "purchased" ? "Kupiony" : "Zarezerwowany"}
-      {r.reserverName ? ` przez ${r.reserverName}` : ""}
+      {reservation.state === "purchased" ? <CheckIcon /> : <LockIcon />}
+      {reservation.state === "purchased" ? "Kupiony" : "Zarezerwowany"}
+      {reservation.reserverName ? ` przez ${reservation.reserverName}` : ""}
     </span>
   );
 }
