@@ -1298,7 +1298,7 @@ function WishCard({
           )}
           <span
             className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold ${
-              index === 0 ? "bg-accent text-white" : "bg-mist text-muted"
+              index === 0 ? "bg-accent/20 text-accent-deep" : "bg-mist text-muted"
             }`}
           >
             {index + 1}
@@ -1465,7 +1465,7 @@ function WishPrice({
   if (price == null) return null;
   return (
     <span
-      className={`shrink-0 whitespace-nowrap text-base font-semibold tabular-nums ${
+      className={`shrink-0 whitespace-nowrap text-[15px] font-medium tabular-nums ${
         purchased ? "text-muted line-through" : "text-[#15251b] dark:text-ink"
       }`}
     >

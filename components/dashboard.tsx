@@ -1162,7 +1162,7 @@ function GiftWishRow({ wish, index }: { wish: Wish; index: number }) {
       <div className="flex items-start gap-2">
         <span
           className={`mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold ${
-            index === 0 ? "bg-accent text-white" : "bg-mist text-muted"
+            index === 0 ? "bg-accent/20 text-accent-deep" : "bg-mist text-muted"
           }`}
         >
           {index + 1}
@@ -1171,19 +1171,19 @@ function GiftWishRow({ wish, index }: { wish: Wish; index: number }) {
           {wish.text}
         </span>
       </div>
-      <div className="flex min-w-0 flex-wrap items-center gap-1.5 pl-7">
+      <div className="grid min-w-0 grid-cols-[1fr_auto_1fr] items-center gap-1.5 pl-7">
         {wish.link && (
-          <span className="inline-flex w-fit items-center gap-1.5 text-[13px] font-medium text-[#4a5c50] dark:text-muted">
+          <span className="inline-flex w-fit items-center justify-self-start gap-1.5 text-[13px] font-medium text-[#4a5c50] dark:text-muted">
             Zobacz w sklepie
             <ExternalLinkIcon />
           </span>
         )}
         {wish.price != null ? (
-          <span className="ml-auto whitespace-nowrap text-base font-semibold tabular-nums text-[#15251b] dark:text-ink">
+          <span className="col-start-2 whitespace-nowrap text-[15px] font-medium tabular-nums text-[#15251b] dark:text-ink">
             {formatPrice(wish.price)}
           </span>
         ) : (
-          <span className="ml-auto inline-flex w-fit items-center rounded-full bg-mist px-2 py-0.5 text-xs font-medium text-muted">
+          <span className="col-start-2 inline-flex w-fit items-center rounded-full bg-mist px-2 py-0.5 text-xs font-medium text-muted">
             Cena nieznana
           </span>
         )}
