@@ -6,6 +6,7 @@ import {
   useState,
   useActionState,
   type ChangeEvent,
+  type CSSProperties,
 } from "react";
 
 import {
@@ -16,7 +17,9 @@ import {
   useSensor,
   useSensors,
   type DragEndEvent,
+  type DraggableAttributes,
 } from "@dnd-kit/core";
+import type { SyntheticListenerMap } from "@dnd-kit/core/dist/hooks/utilities";
 import {
   SortableContext,
   arrayMove,
@@ -1214,27 +1217,139 @@ function ChildDetail({
   );
 }
 
+const SHOW_UNKNOWN_PRICE_CHIP = true;
+
 function WishThumb({ wish }: { wish: ChildWish }) {
   const [open, setOpen] = useState(false);
-  if (!wish.imageUrl) return null;
   return (
     <>
       <button
         type="button"
         onClick={() => setOpen(true)}
         aria-label={`Zobacz zdjęcie: ${wish.text}`}
-        className="shrink-0 cursor-pointer overflow-hidden rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        className="h-20 w-20 cursor-pointer overflow-hidden rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
       >
-        <img
-          src={wish.imageUrl}
-          alt=""
-          className="h-[52px] w-[52px] object-cover"
-        />
+        <img src={wish.imageUrl ?? ""} alt="" className="h-20 w-20 object-cover" />
       </button>
-      {open && (
+      {open && wish.imageUrl && (
         <Lightbox src={wish.imageUrl} onClose={() => setOpen(false)} />
       )}
     </>
+  );
+}
+
+function WishCard({
+  wish,
+  index,
+  isParent,
+  onMenu,
+  onOptimistic,
+  onOpenChat,
+  liRef,
+  liStyle,
+  liClassName,
+  gripAttributes,
+  gripListeners,
+}: {
+  wish: ChildWish;
+  index: number;
+  isParent: boolean;
+  onMenu?: (wish: ChildWish) => void;
+  onOptimistic: (r: ChildReservation | null) => void;
+  onOpenChat?: () => void;
+  liRef?: (el: HTMLLIElement | null) => void;
+  liStyle?: CSSProperties;
+  liClassName?: string;
+  gripAttributes?: DraggableAttributes;
+  gripListeners?: SyntheticListenerMap;
+}) {
+  const purchased = wish.reservation?.state === "purchased";
+  return (
+    <li
+      ref={liRef}
+      style={liStyle}
+      className={`grid items-start gap-3 rounded-[14px] bg-surface p-3 ${
+        isParent
+          ? "grid-cols-[80px_minmax(0,1fr)_auto]"
+          : "grid-cols-[80px_minmax(0,1fr)]"
+      } ${liClassName ?? ""}`}
+    >
+      <div className="h-20 w-20 shrink-0 overflow-hidden rounded-xl">
+        {wish.imageUrl ? (
+          <WishThumb wish={wish} />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center bg-mist text-faint">
+            <GiftIcon />
+          </div>
+        )}
+      </div>
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <div className="flex items-start gap-2">
+          <span className="mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-mist text-[11px] font-semibold text-muted">
+            {index + 1}
+          </span>
+          <span
+            className={`min-w-0 text-[15px] font-semibold leading-snug ${
+              purchased ? "text-muted line-through" : "text-ink"
+            }`}
+          >
+            {wish.text}
+          </span>
+        </div>
+        <div className="flex min-w-0 flex-col gap-1.5 pl-7">
+          {wish.link && (
+            <a
+              href={wish.link}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className="flex w-fit items-center gap-1 text-[13px] font-medium text-[#4a5c50] dark:text-muted"
+            >
+              Zobacz w sklepie
+              <ExternalLinkIcon />
+            </a>
+          )}
+          <WishPrice price={wish.price} purchased={purchased} />
+        </div>
+      </div>
+      {isParent && (
+        <div className="flex flex-col items-center gap-1">
+          <button
+            type="button"
+            {...gripAttributes}
+            {...gripListeners}
+            onClick={(e) => e.stopPropagation()}
+            aria-label={`Przesuń życzenie: ${wish.text}`}
+            title="Przesuń"
+            className="group/grip flex h-10 w-10 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg text-muted transition-colors duration-150 pointer-fine:hover:text-ink active:cursor-grabbing"
+          >
+            <span className="inline-flex motion-reduce:animate-none pointer-fine:group-hover/grip:animate-[grip-nudge_350ms_ease-out]">
+              <GripIcon />
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onMenu?.(wish);
+            }}
+            aria-label={`Opcje życzenia: ${wish.text}`}
+            className="group/btn flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted transition-colors duration-150 pointer-fine:hover:text-ink"
+          >
+            <span className="inline-flex transition-transform duration-150 ease-out pointer-fine:group-hover/btn:scale-[1.2] motion-reduce:transition-none">
+              <MoreIcon />
+            </span>
+          </button>
+        </div>
+      )}
+      <div className="col-span-full flex flex-wrap items-center gap-2">
+        <ReservationControls
+          wish={wish}
+          onOptimistic={onOptimistic}
+          onOpenChat={onOpenChat}
+        />
+      </div>
+    </li>
   );
 }
 
@@ -1249,51 +1364,14 @@ function ChildWishRow({
   onOptimistic: (r: ChildReservation | null) => void;
   onOpenChat?: () => void;
 }) {
-  const purchased = wish.reservation?.state === "purchased";
   return (
-    <li className="flex flex-col gap-2 rounded-[10px] bg-surface px-3.5 py-3">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2.5">
-          {wish.imageUrl && <WishThumb wish={wish} />}
-          <span className="min-w-0 text-[15px] leading-snug">
-            <span className="select-none font-medium text-[#4a5c50] dark:text-muted">
-              {index + 1}.
-            </span>{" "}
-            <span
-              className={`font-semibold ${
-                purchased ? "text-muted line-through" : "text-ink"
-              }`}
-            >
-              {wish.text}
-            </span>
-          </span>
-        </div>
-        <WishPrice price={wish.price} purchased={purchased} />
-      </div>
-      <div
-        className={`flex flex-wrap items-center gap-x-3 gap-y-2 ${
-          wish.imageUrl ? "pl-[62px]" : ""
-        }`}
-      >
-        {wish.link && (
-          <a
-            href={wish.link}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={(e) => e.stopPropagation()}
-            className="flex items-center gap-1 text-[13px] font-semibold text-[#14532d] dark:text-list-ink"
-          >
-            Zobacz w sklepie
-            <ExternalLinkIcon />
-          </a>
-        )}
-        <ReservationControls
-          wish={wish}
-          onOptimistic={onOptimistic}
-          onOpenChat={onOpenChat}
-        />
-      </div>
-    </li>
+    <WishCard
+      wish={wish}
+      index={index}
+      isParent={false}
+      onOptimistic={onOptimistic}
+      onOpenChat={onOpenChat}
+    />
   );
 }
 
@@ -1335,81 +1413,20 @@ function SortableChildWishRow({
     );
   }
 
-  const purchased = wish.reservation?.state === "purchased";
   return (
-    <li
-      ref={setNodeRef}
-      style={style}
-      className={`flex flex-col gap-2 rounded-[10px] bg-surface px-3.5 py-3 ${
-        isDragging ? "relative z-10 opacity-50" : ""
-      }`}
-    >
-      <div className="flex min-h-[36px] items-center gap-2">
-        <button
-          type="button"
-          {...attributes}
-          {...listeners}
-          onClick={(e) => e.stopPropagation()}
-          aria-label={`Przesuń życzenie: ${wish.text}`}
-          title="Przesuń"
-          className="group/grip flex h-10 w-10 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg text-muted transition-colors duration-150 pointer-fine:hover:text-ink active:cursor-grabbing"
-        >
-          <span className="inline-flex motion-reduce:animate-none pointer-fine:group-hover/grip:animate-[grip-nudge_350ms_ease-out]">
-            <GripIcon />
-          </span>
-        </button>
-        {wish.imageUrl && <WishThumb wish={wish} />}
-        <span className="min-w-0 flex-1 text-[15px] leading-snug">
-          <span className="select-none font-medium text-[#4a5c50] dark:text-muted">
-            {index + 1}.
-          </span>{" "}
-          <span
-            className={`font-semibold ${
-              purchased ? "text-muted line-through" : "text-ink"
-            }`}
-          >
-            {wish.text}
-          </span>
-        </span>
-        <WishPrice price={wish.price} purchased={purchased} />
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onMenu(wish);
-          }}
-          aria-label={`Opcje życzenia: ${wish.text}`}
-          className="group/btn flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted transition-colors duration-150 pointer-fine:hover:text-ink"
-        >
-          <span className="inline-flex transition-transform duration-150 ease-out pointer-fine:group-hover/btn:scale-[1.2] motion-reduce:transition-none">
-            <MoreIcon />
-          </span>
-        </button>
-      </div>
-      <div
-        className={`flex flex-wrap items-center gap-x-3 gap-y-2 ${
-          wish.imageUrl ? "pl-[108px]" : "pl-12"
-        }`}
-      >
-        {wish.link && (
-          <a
-            href={wish.link}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={(e) => e.stopPropagation()}
-            className="flex items-center gap-1 text-[13px] font-semibold text-[#14532d] dark:text-list-ink"
-          >
-            Zobacz w sklepie
-            <ExternalLinkIcon />
-          </a>
-        )}
-        <ReservationControls
-          wish={wish}
-          onOptimistic={onOptimistic}
-          onOpenChat={onOpenChat}
-        />
-      </div>
-    </li>
+    <WishCard
+      wish={wish}
+      index={index}
+      isParent
+      onMenu={onMenu}
+      onOptimistic={onOptimistic}
+      onOpenChat={onOpenChat}
+      liRef={setNodeRef}
+      liStyle={style}
+      liClassName={isDragging ? "relative z-10 opacity-50" : ""}
+      gripAttributes={attributes}
+      gripListeners={listeners}
+    />
   );
 }
 
@@ -1420,17 +1437,21 @@ function WishPrice({
   price: number | null;
   purchased?: boolean;
 }) {
-  return price != null ? (
-    <span
-      className={`shrink-0 whitespace-nowrap text-base font-semibold tabular-nums ${
-        purchased ? "text-muted line-through" : "text-[#15251b] dark:text-ink"
-      }`}
-    >
-      {formatPrice(price)}
-    </span>
-  ) : (
-    <span className="shrink-0 whitespace-nowrap text-[13px] text-[#4a5c50] dark:text-muted">
-      Brak ceny
+  if (price != null) {
+    return (
+      <span
+        className={`shrink-0 whitespace-nowrap text-base font-semibold tabular-nums ${
+          purchased ? "text-muted line-through" : "text-[#15251b] dark:text-ink"
+        }`}
+      >
+        {formatPrice(price)}
+      </span>
+    );
+  }
+  if (!SHOW_UNKNOWN_PRICE_CHIP) return null;
+  return (
+    <span className="inline-flex w-fit shrink-0 items-center rounded-full bg-mist px-2 py-0.5 text-xs font-medium text-muted">
+      Cena nieznana
     </span>
   );
 }
@@ -1485,7 +1506,7 @@ function ReservationControls({
   if (!r) {
     return (
       <span
-        className="flex flex-wrap items-center gap-2 md:ml-auto"
+        className="flex flex-1 flex-wrap items-center gap-2"
         onClick={(e) => e.stopPropagation()}
       >
         <button
@@ -1501,7 +1522,7 @@ function ReservationControls({
             reserveAction(fd());
           }}
           disabled={reservePending}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-accent/90 disabled:bg-sage-150 disabled:text-accent-deep"
+          className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-lg bg-accent px-3 text-[13px] font-semibold text-white hover:bg-accent/90 disabled:bg-sage-150 disabled:text-accent-deep"
         >
           {reservePending && <SpinnerIcon />}
           Zarezerwuj
@@ -1519,10 +1540,10 @@ function ReservationControls({
             reserveAction(fd(true));
           }}
           disabled={reservePending}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-input-line bg-surface px-3 py-1.5 text-[13px] font-semibold text-ink hover:bg-mist disabled:opacity-50"
+          className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-lg border border-input-line bg-surface px-3 text-[13px] font-semibold text-ink hover:bg-mist disabled:opacity-50"
         >
           {reservePending && <SpinnerIcon />}
-          Zarezerwuj anonimowo
+          Anonimowo
         </button>
         {!reserveState.ok && reserveState.error && (
           <span className="text-[13px] text-red-600">{reserveState.error}</span>
@@ -1534,7 +1555,7 @@ function ReservationControls({
   if (r.isMine && r.state === "reserved") {
     return (
       <span
-        className="flex flex-wrap items-center gap-2 md:ml-auto"
+        className="flex flex-1 flex-wrap items-center gap-2"
         onClick={(e) => e.stopPropagation()}
       >
         <button
@@ -1586,7 +1607,7 @@ function ReservationControls({
   if (r.isMine && r.state === "purchased") {
     return (
       <span
-        className="flex flex-wrap items-center gap-2 md:ml-auto"
+        className="flex flex-1 flex-wrap items-center gap-2"
         onClick={(e) => e.stopPropagation()}
       >
         <span className="inline-flex items-center gap-1.5 rounded-full bg-sage-200 px-2.5 py-1 text-xs font-bold text-list-ink">
@@ -1625,7 +1646,7 @@ function ReservationControls({
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold md:ml-auto ${
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${
         r.state === "purchased"
           ? "bg-sage-200 text-list-ink"
           : "bg-honey-200 text-honey-800"
@@ -2326,6 +2347,27 @@ function XIcon() {
     >
       <path d="M18 6 6 18" />
       <path d="m6 6 12 12" />
+    </svg>
+  );
+}
+
+function GiftIcon() {
+  return (
+    <svg
+      width="28"
+      height="28"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <rect x="3" y="8" width="18" height="4" rx="1" />
+      <path d="M12 8v13" />
+      <path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7" />
+      <path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5" />
     </svg>
   );
 }
