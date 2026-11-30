@@ -2015,7 +2015,7 @@ export function ChatsPanel({
             key={k.id}
             type="button"
             onClick={() => void openChildChat(k.id)}
-            className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-ink hover:bg-mist"
+            className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-ink hover:bg-mist"
           >
             <Avatar name={k.name} src={k.avatarUrl} size={32} />
             <span className="truncate">{k.name}</span>

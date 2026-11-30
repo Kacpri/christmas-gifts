@@ -902,9 +902,10 @@ export function DishForm({
                 type="button"
                 onClick={() => changePage(Math.max(1, currentPage - 1))}
                 disabled={currentPage === 1}
-                className="rounded-lg border border-input-line bg-surface px-3 py-1.5 text-xs font-medium text-muted hover:bg-mist disabled:opacity-50"
+                className="flex items-center gap-1.5 rounded-lg border border-input-line bg-surface px-3 py-1.5 text-xs font-medium text-muted hover:bg-mist disabled:opacity-50"
               >
-                {isDesktop ? "← Poprzednia" : "←"}
+                <PageArrowIcon dir="left" />
+                {isDesktop && "Poprzednia"}
               </button>
               <span className="text-xs text-muted">
                 {isDesktop
@@ -919,9 +920,10 @@ export function DishForm({
                 type="button"
                 onClick={() => changePage(Math.min(totalPages, currentPage + 1))}
                 disabled={currentPage === totalPages}
-                className="rounded-lg border border-input-line bg-surface px-3 py-1.5 text-xs font-medium text-muted hover:bg-mist disabled:opacity-50"
+                className="flex items-center gap-1.5 rounded-lg border border-input-line bg-surface px-3 py-1.5 text-xs font-medium text-muted hover:bg-mist disabled:opacity-50"
               >
-                {isDesktop ? "Następna →" : "→"}
+                {isDesktop && "Następna"}
+                <PageArrowIcon dir="right" />
               </button>
             </div>
           )}
@@ -1023,6 +1025,26 @@ function SortDirIcon({ dir }: { dir: SortDir }) {
     >
       <path d="M12 19V5" />
       <path d="M5 12l7-7 7 7" />
+    </svg>
+  );
+}
+
+function PageArrowIcon({ dir }: { dir: "left" | "right" }) {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={dir === "left" ? "rotate-180" : ""}
+      aria-hidden
+    >
+      <path d="M5 12h14" />
+      <path d="M12 5l7 7-7 7" />
     </svg>
   );
 }

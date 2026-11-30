@@ -1171,7 +1171,7 @@ function GiftWishRow({ wish, index }: { wish: Wish; index: number }) {
           {wish.text}
         </span>
       </div>
-      <div className="flex min-w-0 flex-col gap-1.5 pl-7">
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5 pl-7">
         {wish.link && (
           <span className="inline-flex w-fit items-center gap-1.5 rounded-lg border border-accent bg-surface px-2 py-0.5 text-[13px] font-semibold text-[#14532d] dark:text-list-ink">
             Zobacz w sklepie
@@ -1179,11 +1179,11 @@ function GiftWishRow({ wish, index }: { wish: Wish; index: number }) {
           </span>
         )}
         {wish.price != null ? (
-          <span className="whitespace-nowrap text-base font-semibold tabular-nums text-[#15251b] dark:text-ink">
+          <span className="ml-auto whitespace-nowrap text-base font-semibold tabular-nums text-[#15251b] dark:text-ink">
             {formatPrice(wish.price)}
           </span>
         ) : (
-          <span className="inline-flex w-fit items-center rounded-full bg-mist px-2 py-0.5 text-xs font-medium text-muted">
+          <span className="ml-auto inline-flex w-fit items-center rounded-full bg-mist px-2 py-0.5 text-xs font-medium text-muted">
             Cena nieznana
           </span>
         )}
