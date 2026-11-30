@@ -1217,8 +1217,6 @@ function ChildDetail({
   );
 }
 
-const SHOW_UNKNOWN_PRICE_CHIP = true;
-
 function WishThumb({ wish }: { wish: ChildWish }) {
   const [open, setOpen] = useState(false);
   return (
@@ -1270,19 +1268,14 @@ function WishCard({
       style={liStyle}
       className={`grid items-start gap-3 rounded-[14px] bg-surface p-3 ${
         isParent
-          ? "grid-cols-[80px_minmax(0,1fr)_auto]"
-          : "grid-cols-[80px_minmax(0,1fr)]"
+          ? wish.imageUrl
+            ? "grid-cols-[minmax(0,1fr)_80px_auto]"
+            : "grid-cols-[minmax(0,1fr)_auto]"
+          : wish.imageUrl
+            ? "grid-cols-[minmax(0,1fr)_80px]"
+            : "grid-cols-[minmax(0,1fr)]"
       } ${liClassName ?? ""}`}
     >
-      <div className="h-20 w-20 shrink-0 overflow-hidden rounded-xl">
-        {wish.imageUrl ? (
-          <WishThumb wish={wish} />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center bg-mist text-faint">
-            <GiftIcon />
-          </div>
-        )}
-      </div>
       <div className="flex min-w-0 flex-col gap-1.5">
         <div className="flex items-start gap-2">
           <span
@@ -1300,22 +1293,29 @@ function WishCard({
             {wish.text}
           </span>
         </div>
-        <div className="flex min-w-0 flex-col gap-1.5 pl-7">
-          {wish.link && (
-            <a
-              href={wish.link}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={(e) => e.stopPropagation()}
-              className="inline-flex w-fit items-center gap-1.5 rounded-lg border border-accent bg-surface px-2 py-0.5 text-[13px] font-semibold text-[#14532d] dark:text-list-ink"
-            >
-              Zobacz w sklepie
-              <ExternalLinkIcon />
-            </a>
-          )}
-          <WishPrice price={wish.price} purchased={purchased} />
-        </div>
+        {(wish.link || wish.price != null) && (
+          <div className="flex min-w-0 flex-wrap items-center gap-3 pl-7">
+            {wish.link && (
+              <a
+                href={wish.link}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                className="inline-flex w-fit items-center gap-1.5 rounded-lg border border-accent bg-surface px-2 py-0.5 text-[13px] font-semibold text-[#14532d] dark:text-list-ink"
+              >
+                Zobacz w sklepie
+                <ExternalLinkIcon />
+              </a>
+            )}
+            <WishPrice price={wish.price} purchased={purchased} />
+          </div>
+        )}
       </div>
+      {wish.imageUrl && (
+        <div className="h-20 w-20 shrink-0 overflow-hidden rounded-xl">
+          <WishThumb wish={wish} />
+        </div>
+      )}
       {isParent && (
         <div className="flex flex-col items-center gap-1">
           <button
@@ -1441,21 +1441,14 @@ function WishPrice({
   price: number | null;
   purchased?: boolean;
 }) {
-  if (price != null) {
-    return (
-      <span
-        className={`shrink-0 whitespace-nowrap text-base font-semibold tabular-nums ${
-          purchased ? "text-muted line-through" : "text-[#15251b] dark:text-ink"
-        }`}
-      >
-        {formatPrice(price)}
-      </span>
-    );
-  }
-  if (!SHOW_UNKNOWN_PRICE_CHIP) return null;
+  if (price == null) return null;
   return (
-    <span className="inline-flex w-fit shrink-0 items-center rounded-full bg-mist px-2 py-0.5 text-xs font-medium text-muted">
-      Cena nieznana
+    <span
+      className={`shrink-0 whitespace-nowrap text-base font-semibold tabular-nums ${
+        purchased ? "text-muted line-through" : "text-[#15251b] dark:text-ink"
+      }`}
+    >
+      {formatPrice(price)}
     </span>
   );
 }
@@ -1526,7 +1519,7 @@ function ReservationControls({
             reserveAction(fd());
           }}
           disabled={reservePending}
-          className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-lg bg-accent px-3 text-[13px] font-semibold text-white hover:bg-accent/90 disabled:bg-sage-150 disabled:text-accent-deep"
+          className="inline-flex min-h-[44px] max-md:flex-1 items-center justify-center gap-1.5 rounded-lg bg-accent px-3 text-[13px] font-semibold text-white hover:bg-accent/90 disabled:bg-sage-150 disabled:text-accent-deep"
         >
           {reservePending && <SpinnerIcon />}
           Zarezerwuj
@@ -1544,7 +1537,7 @@ function ReservationControls({
             reserveAction(fd(true));
           }}
           disabled={reservePending}
-          className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-lg border border-input-line bg-surface px-3 text-[13px] font-semibold text-ink hover:bg-mist disabled:opacity-50"
+          className="inline-flex min-h-[44px] max-md:flex-1 items-center justify-center gap-1.5 rounded-lg border border-input-line bg-surface px-3 text-[13px] font-semibold text-ink hover:bg-mist disabled:opacity-50"
         >
           {reservePending && <SpinnerIcon />}
           Anonimowo
@@ -2356,23 +2349,3 @@ function XIcon() {
   );
 }
 
-function GiftIcon() {
-  return (
-    <svg
-      width="28"
-      height="28"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-    >
-      <rect x="3" y="8" width="18" height="4" rx="1" />
-      <path d="M12 8v13" />
-      <path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7" />
-      <path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5" />
-    </svg>
-  );
-}
