@@ -1225,9 +1225,9 @@ function WishThumb({ wish }: { wish: ChildWish }) {
         type="button"
         onClick={() => setOpen(true)}
         aria-label={`Zobacz zdjęcie: ${wish.text}`}
-        className="h-20 w-20 cursor-pointer overflow-hidden rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        className="h-24 w-24 cursor-pointer overflow-hidden rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
       >
-        <img src={wish.imageUrl ?? ""} alt="" className="h-20 w-20 object-cover" />
+        <img src={wish.imageUrl ?? ""} alt="" className="h-24 w-24 object-contain" />
       </button>
       {open && wish.imageUrl && (
         <Lightbox src={wish.imageUrl} onClose={() => setOpen(false)} />
@@ -1267,17 +1267,28 @@ function WishCard({
       ref={liRef}
       style={liStyle}
       className={`grid items-start gap-3 rounded-[14px] bg-surface p-3 ${
-        isParent
-          ? wish.imageUrl
-            ? "grid-cols-[minmax(0,1fr)_80px_auto]"
-            : "grid-cols-[minmax(0,1fr)_auto]"
-          : wish.imageUrl
-            ? "grid-cols-[minmax(0,1fr)_80px]"
-            : "grid-cols-[minmax(0,1fr)]"
+        isParent || wish.imageUrl
+          ? "grid-cols-[minmax(0,1fr)_auto]"
+          : "grid-cols-[minmax(0,1fr)]"
       } ${liClassName ?? ""}`}
     >
       <div className="flex min-w-0 flex-col gap-1.5">
         <div className="flex items-start gap-2">
+          {isParent && (
+            <button
+              type="button"
+              {...gripAttributes}
+              {...gripListeners}
+              onClick={(e) => e.stopPropagation()}
+              aria-label={`Przesuń życzenie: ${wish.text}`}
+              title="Przesuń"
+              className="group/grip flex h-10 w-10 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg text-muted transition-colors duration-150 pointer-fine:hover:text-ink active:cursor-grabbing"
+            >
+              <span className="inline-flex motion-reduce:animate-none pointer-fine:group-hover/grip:animate-[grip-nudge_350ms_ease-out]">
+                <GripIcon />
+              </span>
+            </button>
+          )}
           <span
             className={`mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold ${
               index === 0 ? "bg-accent text-white" : "bg-mist text-muted"
@@ -1294,7 +1305,7 @@ function WishCard({
           </span>
         </div>
         {(wish.link || wish.price != null) && (
-          <div className="flex min-w-0 flex-wrap items-center gap-3 pl-7">
+          <div className="flex min-w-0 flex-wrap items-center gap-3">
             {wish.link && (
               <a
                 href={wish.link}
@@ -1310,49 +1321,36 @@ function WishCard({
             <WishPrice price={wish.price} purchased={purchased} />
           </div>
         )}
-      </div>
-      {wish.imageUrl && (
-        <div className="h-20 w-20 shrink-0 overflow-hidden rounded-xl">
-          <WishThumb wish={wish} />
-        </div>
-      )}
-      {isParent && (
-        <div className="flex flex-col items-center gap-1">
-          <button
-            type="button"
-            {...gripAttributes}
-            {...gripListeners}
-            onClick={(e) => e.stopPropagation()}
-            aria-label={`Przesuń życzenie: ${wish.text}`}
-            title="Przesuń"
-            className="group/grip flex h-10 w-10 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg text-muted transition-colors duration-150 pointer-fine:hover:text-ink active:cursor-grabbing"
-          >
-            <span className="inline-flex motion-reduce:animate-none pointer-fine:group-hover/grip:animate-[grip-nudge_350ms_ease-out]">
-              <GripIcon />
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onMenu?.(wish);
-            }}
-            aria-label={`Opcje życzenia: ${wish.text}`}
-            className="group/btn flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted transition-colors duration-150 pointer-fine:hover:text-ink"
-          >
-            <span className="inline-flex transition-transform duration-150 ease-out pointer-fine:group-hover/btn:scale-[1.2] motion-reduce:transition-none">
-              <MoreIcon />
-            </span>
-          </button>
-        </div>
-      )}
-      <div className="col-span-full flex flex-wrap items-center gap-2">
         <ReservationControls
           wish={wish}
           onOptimistic={onOptimistic}
           onOpenChat={onOpenChat}
         />
       </div>
+      {(isParent || wish.imageUrl) && (
+        <div className="flex flex-col items-center gap-1.5">
+          {isParent && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onMenu?.(wish);
+              }}
+              aria-label={`Opcje życzenia: ${wish.text}`}
+              className="group/btn flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted transition-colors duration-150 pointer-fine:hover:text-ink"
+            >
+              <span className="inline-flex transition-transform duration-150 ease-out pointer-fine:group-hover/btn:scale-[1.2] motion-reduce:transition-none">
+                <MoreIcon />
+              </span>
+            </button>
+          )}
+          {wish.imageUrl && (
+            <div className="h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-white dark:bg-sage-100">
+              <WishThumb wish={wish} />
+            </div>
+          )}
+        </div>
+      )}
     </li>
   );
 }
