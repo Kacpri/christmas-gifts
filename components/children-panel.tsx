@@ -1524,7 +1524,7 @@ function ReservationControls({
   if (!r) {
     return (
       <span
-        className="flex flex-wrap items-center gap-2 md:flex-col md:items-stretch"
+        className="flex flex-wrap items-center gap-2"
         onClick={(e) => e.stopPropagation()}
       >
         <button
@@ -1573,7 +1573,7 @@ function ReservationControls({
   if (r.isMine && r.state === "reserved") {
     return (
       <span
-        className="flex flex-wrap items-center gap-2 md:flex-col md:items-stretch"
+        className="flex flex-wrap items-center gap-2"
         onClick={(e) => e.stopPropagation()}
       >
         <button
@@ -1625,10 +1625,10 @@ function ReservationControls({
   if (r.isMine && r.state === "purchased") {
     return (
       <span
-        className="flex flex-wrap items-center gap-2 md:flex-col md:items-stretch"
+        className="flex flex-wrap items-center gap-2"
         onClick={(e) => e.stopPropagation()}
       >
-        <span           className="inline-flex items-center gap-1.5 rounded-full bg-sage-200 px-2.5 py-1 text-xs font-bold text-list-ink md:self-start">
+        <span           className="inline-flex items-center gap-1.5 rounded-full bg-sage-200 px-2.5 py-1 text-xs font-bold text-list-ink">
           <CheckIcon />
           Kupiony
         </span>

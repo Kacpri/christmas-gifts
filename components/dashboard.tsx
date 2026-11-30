@@ -1173,7 +1173,7 @@ function GiftWishRow({ wish, index }: { wish: Wish; index: number }) {
       </div>
       <div className="flex min-w-0 flex-wrap items-center gap-1.5 pl-7">
         {wish.link && (
-          <span className="inline-flex w-fit items-center gap-1.5 rounded-lg border border-accent bg-surface px-2 py-0.5 text-[13px] font-semibold text-[#14532d] dark:text-list-ink">
+          <span className="inline-flex w-fit items-center gap-1.5 text-[13px] font-medium text-[#4a5c50] dark:text-muted">
             Zobacz w sklepie
             <ExternalLinkIcon />
           </span>
