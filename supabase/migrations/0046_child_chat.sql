@@ -10,6 +10,9 @@ alter table public.child_wish_reservations
 
 -- 2) imię rezerwującego: widzi rezerwujący oraz (dla rezerwacji z nazwą)
 --    wszyscy; rezerwacja anonimowa ukrywa imię przed pozostałymi
+-- (drop: create or replace nie zmieni typu zwracanego — 0036 dało 4 kolumny,
+--  tutaj 5; w jednym skrypcie drop+create jest atomowe)
+drop function if exists public.child_reservation_data();
 create or replace function public.child_reservation_data()
 returns table (
   child_wish_id bigint,
