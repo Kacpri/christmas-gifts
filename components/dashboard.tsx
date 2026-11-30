@@ -1156,38 +1156,41 @@ function GiftsBody({
 }
 
 function GiftWishRow({ wish, index }: { wish: Wish; index: number }) {
-  const cardClass = "grid items-start gap-1.5 rounded-[14px] bg-surface p-3";
+  const cardClass =
+    "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5 rounded-[14px] bg-surface p-3";
   const inner = (
     <>
-      <div className="flex items-start gap-2">
-        <span
-          className={`mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold ${
-            index === 0 ? "bg-accent/20 text-accent-deep" : "bg-mist text-muted"
-          }`}
-        >
-          {index + 1}
-        </span>
-        <span className="min-w-0 text-[15px] font-semibold leading-snug text-ink">
-          {wish.text}
-        </span>
-      </div>
-      <div className="grid min-w-0 grid-cols-[1fr_auto_1fr] items-center gap-1.5">
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <div className="flex items-start gap-2">
+          <span
+            className={`mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold ${
+              index === 0 ? "bg-accent/20 text-accent-deep" : "bg-mist text-muted"
+            }`}
+          >
+            {index + 1}
+          </span>
+          <span className="min-w-0 text-[15px] font-semibold leading-snug text-ink">
+            {wish.text}
+          </span>
+        </div>
         {wish.link && (
-          <span className="inline-flex w-fit items-center justify-self-start gap-1.5 pl-7 text-[13px] font-medium text-[#4a5c50] dark:text-muted">
-            Zobacz w sklepie
-            <ExternalLinkIcon />
-          </span>
-        )}
-        {wish.price != null ? (
-          <span className="col-start-2 whitespace-nowrap text-[15px] font-medium tabular-nums text-[#15251b] dark:text-ink">
-            {formatPrice(wish.price)}
-          </span>
-        ) : (
-          <span className="col-start-2 inline-flex w-fit items-center rounded-full bg-mist px-2 py-0.5 text-xs font-medium text-muted">
-            Cena nieznana
-          </span>
+          <div className="pl-7">
+            <span className="inline-flex w-fit items-center gap-1.5 text-[13px] font-medium text-[#4a5c50] dark:text-muted">
+              Zobacz w sklepie
+              <ExternalLinkIcon />
+            </span>
+          </div>
         )}
       </div>
+      {wish.price != null ? (
+        <span className="whitespace-nowrap text-[15px] font-medium tabular-nums text-[#15251b] dark:text-ink">
+          {formatPrice(wish.price)}
+        </span>
+      ) : (
+        <span className="inline-flex w-fit items-center rounded-full bg-mist px-2 py-0.5 text-xs font-medium text-muted">
+          Cena nieznana
+        </span>
+      )}
     </>
   );
   if (wish.link) {
