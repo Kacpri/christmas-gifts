@@ -1367,7 +1367,7 @@ function WishCard({
           )}
         </div>
       )}
-      {!isParent && (
+      {!isParent && !(r && !r.isMine) && (
         <div
           className={
             hasImage
