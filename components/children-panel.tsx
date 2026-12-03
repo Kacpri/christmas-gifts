@@ -1615,7 +1615,13 @@ function ReservationControls({
           disabled={cancelPending}
           className="inline-flex items-center gap-1.5 rounded-lg border border-input-line bg-surface px-3 py-1.5 text-[13px] font-semibold text-ink hover:bg-mist disabled:opacity-50"
         >
-          {cancelPending && <SpinnerIcon />}
+          {cancelPending ? (
+            <SpinnerIcon />
+          ) : (
+            <span className="text-danger">
+              <XIcon />
+            </span>
+          )}
           Anuluj rezerwację
         </button>
         {(!buyState.ok && buyState.error) ||
