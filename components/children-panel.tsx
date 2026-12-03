@@ -1273,7 +1273,6 @@ function WishCard({
   const purchased = wish.reservation?.state === "purchased";
   const r = wish.reservation;
   const hasImage = wish.imageUrl != null;
-  const hasSide = isParent || hasImage;
   const showPill = r != null && !r.isMine;
   const showBottom = wish.price != null || wish.link != null || showPill;
   return (
@@ -1281,10 +1280,12 @@ function WishCard({
       ref={liRef}
       style={liStyle}
       className={`grid items-start gap-3 rounded-[14px] bg-surface p-3 ${
-        isParent
-          ? "grid-cols-[minmax(0,1fr)_auto]"
-          : hasImage
-            ? "grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,1fr)_auto_auto]"
+        hasImage
+          ? isParent
+            ? "grid-cols-[minmax(0,1fr)_auto]"
+            : "grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,1fr)_auto_auto]"
+          : isParent
+            ? "grid-cols-[minmax(0,1fr)]"
             : "grid-cols-[minmax(0,1fr)] md:grid-cols-[minmax(0,1fr)_auto]"
       } ${liClassName ?? ""}`}
     >
@@ -1318,6 +1319,21 @@ function WishCard({
           >
             {wish.text}
           </span>
+          {isParent && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onMenu?.(wish);
+              }}
+              aria-label={`Opcje życzenia: ${wish.text}`}
+              className="group/btn ml-auto flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted transition-colors duration-150 pointer-fine:hover:text-ink"
+            >
+              <span className="inline-flex transition-transform duration-150 ease-out pointer-fine:group-hover/btn:scale-[1.2] motion-reduce:transition-none">
+                <MoreIcon />
+              </span>
+            </button>
+          )}
         </div>
         {showBottom && (
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
@@ -1334,7 +1350,8 @@ function WishCard({
                   onClick={(e) => e.stopPropagation()}
                   className="inline-flex w-fit items-center gap-1.5 text-[13px] font-medium text-[#4a5c50] transition-colors duration-150 hover:text-ink dark:text-muted"
                 >
-                  Zobacz w sklepie
+                  <span className="md:hidden">Zobacz</span>
+                  <span className="hidden md:inline">Zobacz w sklepie</span>
                   <ExternalLinkIcon />
                 </a>
               </>
@@ -1343,28 +1360,9 @@ function WishCard({
           </div>
         )}
       </div>
-      {hasSide && (
-        <div className="col-start-2 row-start-1 flex flex-col items-center gap-1.5 self-stretch md:flex-row md:items-stretch">
-          {isParent && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onMenu?.(wish);
-              }}
-              aria-label={`Opcje życzenia: ${wish.text}`}
-              className="group/btn order-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted transition-colors duration-150 pointer-fine:hover:text-ink md:order-2 md:self-center"
-            >
-              <span className="inline-flex transition-transform duration-150 ease-out pointer-fine:group-hover/btn:scale-[1.2] motion-reduce:transition-none">
-                <MoreIcon />
-              </span>
-            </button>
-          )}
-          {hasImage && (
-            <div className="order-2 h-24 w-24 shrink-0 overflow-hidden rounded-xl border border-line bg-white dark:bg-sage-100 md:order-1 md:relative md:h-auto">
-              <WishThumb wish={wish} />
-            </div>
-          )}
+      {hasImage && (
+        <div className="col-start-2 row-start-1 h-24 w-24 overflow-hidden rounded-xl border border-line bg-white self-stretch dark:bg-sage-100 md:relative md:h-auto">
+          <WishThumb wish={wish} />
         </div>
       )}
       {!isParent && !(r && !r.isMine) && (
