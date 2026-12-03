@@ -2115,17 +2115,16 @@ export async function reserveChildWish(
       user_id: user.id,
       is_anonymous: isAnonymous,
     });
-  if (error) {
-    return {
-      ok: false,
-      error:
-        error.code === "23505"
-          ? "Ten prezent jest już zarezerwowany."
-          : error.message,
-    };
-  }
-  revalidatePath("/");
-  return { ok: true };
+    if (error) {
+      return {
+        ok: false,
+        error:
+          error.code === "23505"
+            ? "Ten prezent jest już zarezerwowany."
+            : error.message,
+      };
+    }
+    return { ok: true };
 }
 
 export async function cancelChildWishReservation(
@@ -2141,7 +2140,6 @@ export async function cancelChildWishReservation(
     p_wish_id: wishId,
   });
   if (error) return { ok: false, error: error.message };
-  revalidatePath("/");
   return { ok: true };
 }
 
@@ -2159,7 +2157,6 @@ export async function markChildWishPurchased(
     p_purchased: true,
   });
   if (error) return { ok: false, error: error.message };
-  revalidatePath("/");
   return { ok: true };
 }
 
@@ -2177,6 +2174,5 @@ export async function unmarkChildWishPurchased(
     p_purchased: false,
   });
   if (error) return { ok: false, error: error.message };
-  revalidatePath("/");
   return { ok: true };
 }

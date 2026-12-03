@@ -1508,6 +1508,13 @@ function ReservationControls({
 
   const r = wish.reservation;
   const prevRef = useRef<ChildReservation | null>(null);
+  const busy = reservePending || cancelPending || buyPending || unbuyPending;
+  const saving = busy ? (
+    <span className="flex items-center gap-1.5 text-[13px] text-muted">
+      <SpinnerIcon />
+      Zapisywanie…
+    </span>
+  ) : null;
 
   useEffect(() => {
     if (
@@ -1545,7 +1552,7 @@ function ReservationControls({
             });
             reserveAction(fd());
           }}
-          disabled={reservePending}
+          disabled={busy}
           className="inline-flex max-md:flex-1 items-center justify-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-accent/90 disabled:bg-sage-150 disabled:text-accent-deep"
         >
           {reservePending && <SpinnerIcon />}
@@ -1563,12 +1570,13 @@ function ReservationControls({
             });
             reserveAction(fd(true));
           }}
-          disabled={reservePending}
+          disabled={busy}
           className="inline-flex max-md:flex-1 items-center justify-center gap-1.5 rounded-lg border border-input-line bg-surface px-3 py-1.5 text-[13px] font-semibold text-ink hover:bg-mist disabled:opacity-50"
         >
           {reservePending && <SpinnerIcon />}
           Anonimowo
         </button>
+        {saving}
         {!reserveState.ok && reserveState.error && (
           <span className="text-[13px] text-red-600">{reserveState.error}</span>
         )}
@@ -1589,7 +1597,7 @@ function ReservationControls({
             onOptimistic({ ...r, state: "purchased" });
             buyAction(fd());
           }}
-          disabled={buyPending}
+          disabled={busy}
           className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-accent/90 disabled:bg-sage-150 disabled:text-accent-deep"
         >
           {buyPending ? <SpinnerIcon /> : <CheckIcon />}
@@ -1612,7 +1620,7 @@ function ReservationControls({
             onOptimistic(null);
             cancelAction(fd());
           }}
-          disabled={cancelPending}
+          disabled={busy}
           className="inline-flex items-center gap-1.5 rounded-lg border border-input-line bg-surface px-3 py-1.5 text-[13px] font-semibold text-ink hover:bg-mist disabled:opacity-50"
         >
           {cancelPending ? (
@@ -1624,6 +1632,7 @@ function ReservationControls({
           )}
           Anuluj rezerwację
         </button>
+        {saving}
         {(!buyState.ok && buyState.error) ||
         (!cancelState.ok && cancelState.error) ? (
           <span className="text-[13px] text-red-600">
@@ -1661,12 +1670,13 @@ function ReservationControls({
             onOptimistic({ ...r, state: "reserved" });
             unbuyAction(fd());
           }}
-          disabled={unbuyPending}
+          disabled={busy}
           className="inline-flex items-center gap-1.5 rounded-lg border border-input-line bg-surface px-3 py-1.5 text-[13px] font-semibold text-ink hover:bg-mist disabled:opacity-50"
         >
           {unbuyPending && <SpinnerIcon />}
           Cofnij
         </button>
+        {saving}
         {!unbuyState.ok && unbuyState.error && (
           <span className="text-[13px] text-red-600">{unbuyState.error}</span>
         )}
