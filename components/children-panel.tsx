@@ -1236,6 +1236,15 @@ function WishThumb({ wish }: { wish: ChildWish }) {
   );
 }
 
+function wishNumberStyle(index: number): CSSProperties {
+  const t = Math.min(Math.max(index / 4, 0), 1);
+  const g = (1 - t) * 100;
+  return {
+    backgroundColor: `color-mix(in srgb, color-mix(in srgb, var(--color-accent) 20%, var(--color-surface)) ${g}%, var(--color-mist))`,
+    color: `color-mix(in srgb, var(--color-accent-deep) ${g}%, var(--color-muted))`,
+  };
+}
+
 function WishCard({
   wish,
   index,
@@ -1280,7 +1289,7 @@ function WishCard({
       } ${liClassName ?? ""}`}
     >
       <div className="col-start-1 row-start-1 flex min-w-0 flex-col gap-1.5 md:self-stretch md:justify-between">
-        <div className="flex items-center gap-2">
+        <div className="flex items-start gap-2">
           {isParent && (
             <button
               type="button"
@@ -1297,9 +1306,8 @@ function WishCard({
             </button>
           )}
           <span
-            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold ${
-              index === 0 ? "bg-accent/20 text-accent-deep" : "bg-mist text-muted"
-            }`}
+            style={wishNumberStyle(index)}
+            className="mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold"
           >
             {index + 1}
           </span>
@@ -1353,7 +1361,7 @@ function WishCard({
             </button>
           )}
           {hasImage && (
-            <div className="order-2 h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-white dark:bg-sage-100 md:order-1 md:relative md:h-auto">
+            <div className="order-2 h-24 w-24 shrink-0 overflow-hidden rounded-xl border border-line bg-white dark:bg-sage-100 md:order-1 md:relative md:h-auto">
               <WishThumb wish={wish} />
             </div>
           )}
