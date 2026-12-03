@@ -1508,11 +1508,21 @@ function ReservationControls({
 
   const r = wish.reservation;
   const prevRef = useRef<ChildReservation | null>(null);
+  const lastActionRef = useRef<"reserve" | "cancel" | "buy" | "unbuy" | null>(
+    null
+  );
+  const [flash, setFlash] = useState<string | null>(null);
+  const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const busy = reservePending || cancelPending || buyPending || unbuyPending;
-  const saving = busy ? (
+  const feedback = busy ? (
     <span className="flex items-center gap-1.5 text-[13px] text-muted">
       <SpinnerIcon />
       Zapisywanie…
+    </span>
+  ) : flash ? (
+    <span className="flex items-center gap-1.5 text-[13px] font-medium text-accent">
+      <CheckIcon />
+      {flash}
     </span>
   ) : null;
 
@@ -1526,6 +1536,39 @@ function ReservationControls({
       onOptimistic(prevRef.current);
     }
   }, [reserveState, cancelState, buyState, unbuyState, onOptimistic]);
+
+  useEffect(() => {
+    const last = lastActionRef.current;
+    if (!last) return;
+    const state =
+      last === "reserve"
+        ? reserveState
+        : last === "cancel"
+          ? cancelState
+          : last === "buy"
+            ? buyState
+            : unbuyState;
+    if (!state.ok) return;
+    lastActionRef.current = null;
+    setFlash(
+      last === "reserve"
+        ? "Zarezerwowano"
+        : last === "cancel"
+          ? "Anulowano"
+          : last === "buy"
+            ? "Zapisano"
+            : "Cofnięto"
+    );
+    if (flashTimer.current) clearTimeout(flashTimer.current);
+    flashTimer.current = setTimeout(() => setFlash(null), 1500);
+  }, [reserveState, cancelState, buyState, unbuyState]);
+
+  useEffect(
+    () => () => {
+      if (flashTimer.current) clearTimeout(flashTimer.current);
+    },
+    []
+  );
 
   const fd = (anonymous = false) => {
     const f = new FormData();
@@ -1544,6 +1587,7 @@ function ReservationControls({
           type="button"
           onClick={() => {
             prevRef.current = r;
+            lastActionRef.current = "reserve";
             onOptimistic({
               state: "reserved",
               isMine: true,
@@ -1562,6 +1606,7 @@ function ReservationControls({
           type="button"
           onClick={() => {
             prevRef.current = r;
+            lastActionRef.current = "reserve";
             onOptimistic({
               state: "reserved",
               isMine: true,
@@ -1576,7 +1621,7 @@ function ReservationControls({
           {reservePending && <SpinnerIcon />}
           Anonimowo
         </button>
-        {saving}
+        {feedback}
         {!reserveState.ok && reserveState.error && (
           <span className="text-[13px] text-red-600">{reserveState.error}</span>
         )}
@@ -1594,6 +1639,7 @@ function ReservationControls({
           type="button"
           onClick={() => {
             prevRef.current = r;
+            lastActionRef.current = "buy";
             onOptimistic({ ...r, state: "purchased" });
             buyAction(fd());
           }}
@@ -1601,7 +1647,7 @@ function ReservationControls({
           className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-accent/90 disabled:bg-sage-150 disabled:text-accent-deep"
         >
           {buyPending ? <SpinnerIcon /> : <CheckIcon />}
-          Oznacz jako kupiony
+          Kupiony
         </button>
         {onOpenChat && (
           <button
@@ -1610,13 +1656,14 @@ function ReservationControls({
             className="inline-flex items-center gap-1.5 rounded-lg border border-input-line bg-surface px-3 py-1.5 text-[13px] font-semibold text-ink hover:bg-mist"
           >
             <ChatIcon />
-            Otwórz czat
+            Czat
           </button>
         )}
         <button
           type="button"
           onClick={() => {
             prevRef.current = r;
+            lastActionRef.current = "cancel";
             onOptimistic(null);
             cancelAction(fd());
           }}
@@ -1630,9 +1677,9 @@ function ReservationControls({
               <XIcon />
             </span>
           )}
-          Anuluj rezerwację
+          Anuluj
         </button>
-        {saving}
+        {feedback}
         {(!buyState.ok && buyState.error) ||
         (!cancelState.ok && cancelState.error) ? (
           <span className="text-[13px] text-red-600">
@@ -1660,13 +1707,14 @@ function ReservationControls({
             className="inline-flex items-center gap-1.5 rounded-lg border border-input-line bg-surface px-3 py-1.5 text-[13px] font-semibold text-ink hover:bg-mist"
           >
             <ChatIcon />
-            Otwórz czat
+            Czat
           </button>
         )}
         <button
           type="button"
           onClick={() => {
             prevRef.current = r;
+            lastActionRef.current = "unbuy";
             onOptimistic({ ...r, state: "reserved" });
             unbuyAction(fd());
           }}
@@ -1676,7 +1724,7 @@ function ReservationControls({
           {unbuyPending && <SpinnerIcon />}
           Cofnij
         </button>
-        {saving}
+        {feedback}
         {!unbuyState.ok && unbuyState.error && (
           <span className="text-[13px] text-red-600">{unbuyState.error}</span>
         )}
