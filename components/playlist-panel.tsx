@@ -392,7 +392,7 @@ export function PlaylistPanel({ playlist }: { playlist: PlaylistPanelData }) {
               </a>
             </div>
           ) : (
-            <div className="flex items-center justify-between gap-2 rounded-[10px] bg-mist px-3 py-2.5">
+            <div className="flex flex-col items-start gap-2 rounded-[10px] bg-mist px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
               <p className="flex min-w-0 items-center gap-2 text-sm text-ink">
                 <SpotifyIcon />
                 <span className="truncate">
@@ -551,10 +551,10 @@ export function PlaylistPanel({ playlist }: { playlist: PlaylistPanelData }) {
 
           {playlist.spotifyLinked && hasPlaylist && (
             <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <p className="flex min-w-0 items-center gap-2 text-sm text-ink">
                   <MusicNoteIcon />
-                  <span className="truncate font-medium">
+                  <span className="min-w-0 truncate font-medium">
                     {playlist.playlistName ?? "Playlista"}
                   </span>
                 </p>
@@ -618,7 +618,7 @@ export function PlaylistPanel({ playlist }: { playlist: PlaylistPanelData }) {
 
       {hasPlaylist ? (
         <div className="flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
             <p className="min-w-0 truncate text-sm text-muted">
               Wspólna playlista — każdy dodaje do {playlist.myLimit}
             </p>
