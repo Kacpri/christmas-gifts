@@ -1227,7 +1227,7 @@ function WishThumb({ wish }: { wish: ChildWish }) {
         aria-label={`Zobacz zdjęcie: ${wish.text}`}
         className="h-full w-full cursor-pointer overflow-hidden rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-accent md:absolute md:inset-0"
       >
-        <img src={wish.imageUrl ?? ""} alt="" className="h-full w-full object-contain md:object-cover" />
+        <img src={wish.imageUrl ?? ""} alt="" className="h-full w-full object-contain" />
       </button>
       {open && wish.imageUrl && (
         <Lightbox src={wish.imageUrl} onClose={() => setOpen(false)} />
