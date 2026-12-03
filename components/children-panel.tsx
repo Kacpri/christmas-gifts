@@ -1363,8 +1363,8 @@ function WishCard({
         <div
           className={
             hasImage
-              ? "col-start-1 row-start-2 md:col-start-3 md:row-start-1"
-              : "col-start-1 row-start-2 md:col-start-2 md:row-start-1"
+              ? "self-center col-start-1 row-start-2 md:col-start-3 md:row-start-1"
+              : "self-center col-start-1 row-start-2 md:col-start-2 md:row-start-1"
           }
         >
           <ReservationControls
@@ -1668,7 +1668,7 @@ function ReservationControls({
 function ReservationPill({ reservation }: { reservation: ChildReservation }) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${
+      className={`ml-auto inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${
         reservation.state === "purchased"
           ? "bg-sage-200 text-list-ink"
           : "bg-honey-200 text-honey-800"
