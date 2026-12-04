@@ -1278,13 +1278,12 @@ function WishCard({
   const hasImage = wish.imageUrl != null;
   const showPill = r != null && !r.isMine;
   const showControls = !isParent && !(r && !r.isMine);
-  const showActions =
-    wish.price != null || wish.link != null || showPill || showControls;
+  const showLeft = wish.price != null || wish.link != null;
   return (
     <li
       ref={liRef}
       style={liStyle}
-      className={`flex items-start gap-3 rounded-[10px] border border-[0.5px] border-line bg-surface p-2.5 pl-4 md:min-h-[96px] md:gap-3.5 md:p-3 md:pl-[18px] ${
+      className={`flex flex-wrap items-start gap-3 rounded-[10px] border border-[0.5px] border-line bg-surface p-2.5 pl-4 md:min-h-[96px] md:flex-nowrap md:gap-3.5 md:p-3 md:pl-[18px] ${
         purchased ? "opacity-60" : ""
       } ${liClassName ?? ""}`}
     >
@@ -1305,7 +1304,7 @@ function WishCard({
           {index + 1}
         </span>
       </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-2 md:self-stretch md:justify-between">
+      <div className="flex min-w-0 flex-grow basis-[calc(100%_-_64px)] flex-col gap-2 md:basis-0 md:self-stretch md:justify-between">
         <div className="flex items-start gap-2">
           {isParent && (
             <button
@@ -1345,42 +1344,42 @@ function WishCard({
             </button>
           )}
         </div>
-        {showActions && (
-          <div className="flex flex-col items-start gap-2 md:flex-row md:items-center md:justify-between">
-            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-              <WishPrice price={wish.price} purchased={purchased} />
-              {wish.link && (
-                <>
-                  {wish.price != null && (
-                    <span className="shrink-0 text-[13px] text-muted">·</span>
-                  )}
-                  <a
-                    href={wish.link}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={(e) => e.stopPropagation()}
-                    className="inline-flex w-fit items-center gap-1.5 text-[13px] font-medium text-[#4a5c50] transition-colors duration-150 hover:text-ink dark:text-muted"
-                  >
-                    <span className="md:hidden">Zobacz</span>
-                    <span className="hidden md:inline">Zobacz w sklepie</span>
-                    <ExternalLinkIcon />
-                  </a>
-                </>
-              )}
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {showPill && <ReservationPill reservation={r} />}
-              {showControls && (
-                <ReservationControls
-                  wish={wish}
-                  onOptimistic={onOptimistic}
-                  onOpenChat={onOpenChat}
-                />
-              )}
-            </div>
+        {showLeft && (
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+            <WishPrice price={wish.price} purchased={purchased} />
+            {wish.link && (
+              <>
+                {wish.price != null && (
+                  <span className="shrink-0 text-[13px] text-muted">·</span>
+                )}
+                <a
+                  href={wish.link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => e.stopPropagation()}
+                  className="inline-flex w-fit items-center gap-1.5 text-[13px] font-medium text-[#4a5c50] transition-colors duration-150 hover:text-ink dark:text-muted"
+                >
+                  <span className="md:hidden">Zobacz</span>
+                  <span className="hidden md:inline">Zobacz w sklepie</span>
+                  <ExternalLinkIcon />
+                </a>
+              </>
+            )}
           </div>
         )}
       </div>
+      {(showPill || showControls) && (
+        <div className="flex w-full flex-wrap items-center gap-2 md:w-auto md:self-end">
+          {showPill && <ReservationPill reservation={r} />}
+          {showControls && (
+            <ReservationControls
+              wish={wish}
+              onOptimistic={onOptimistic}
+              onOpenChat={onOpenChat}
+            />
+          )}
+        </div>
+      )}
     </li>
   );
 }
