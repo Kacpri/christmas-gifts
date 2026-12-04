@@ -1346,7 +1346,7 @@ function WishCard({
           )}
         </div>
         {showActions && (
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-col items-start gap-2 md:flex-row md:items-center md:justify-between">
             <div className="flex min-w-0 flex-wrap items-center gap-1.5">
               <WishPrice price={wish.price} purchased={purchased} />
               {wish.link && (
