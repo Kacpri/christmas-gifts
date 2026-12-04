@@ -1284,7 +1284,7 @@ function WishCard({
     <li
       ref={liRef}
       style={liStyle}
-      className={`flex items-start gap-3 rounded-[10px] border border-[0.5px] border-line bg-surface p-2.5 pl-4 md:gap-3.5 md:p-3 md:pl-[18px] ${
+      className={`flex items-start gap-3 rounded-[10px] border border-[0.5px] border-line bg-surface p-2.5 pl-4 md:min-h-[96px] md:gap-3.5 md:p-3 md:pl-[18px] ${
         purchased ? "opacity-60" : ""
       } ${liClassName ?? ""}`}
     >
