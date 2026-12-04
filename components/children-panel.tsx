@@ -1279,6 +1279,7 @@ function WishCard({
   const showPill = r != null && !r.isMine;
   const showControls = !isParent && !(r && !r.isMine);
   const showLeft = wish.price != null || wish.link != null;
+  const hasActionRow = showLeft || showPill || showControls;
   return (
     <li
       ref={liRef}
@@ -1287,7 +1288,11 @@ function WishCard({
         purchased ? "opacity-60" : ""
       } ${liClassName ?? ""}`}
     >
-      <div className="relative mt-0.5 row-start-1 col-start-1 self-start">
+      <div
+        className={`relative mt-0.5 row-start-1 col-start-1 self-start ${
+          hasActionRow ? "row-span-2" : ""
+        }`}
+      >
         {hasImage ? (
           <div className="h-[52px] w-[52px] overflow-hidden rounded-lg border border-line bg-white md:h-16 md:w-16 dark:bg-sage-100">
             <WishThumb wish={wish} />
@@ -1343,7 +1348,7 @@ function WishCard({
             </button>
           )}
         </div>
-      {(showLeft || showPill || showControls) && (
+      {hasActionRow && (
         <div className="row-start-2 col-start-2 contents md:flex md:items-center md:gap-2 md:self-end">
           {showLeft && (
             <div className="col-start-2 flex min-w-0 flex-wrap items-center gap-1.5">
