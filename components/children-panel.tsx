@@ -1283,11 +1283,11 @@ function WishCard({
     <li
       ref={liRef}
       style={liStyle}
-      className={`flex flex-wrap items-start gap-3 rounded-[10px] border border-[0.5px] border-line bg-surface p-2.5 pl-4 md:min-h-[96px] md:flex-nowrap md:gap-3.5 md:p-3 md:pl-[18px] ${
+      className={`grid grid-cols-[auto_minmax(0,1fr)] gap-3 rounded-[10px] border border-[0.5px] border-line bg-surface p-2.5 pl-4 md:min-h-[96px] md:grid-rows-[auto_1fr] md:gap-3.5 md:p-3 md:pl-[18px] ${
         purchased ? "opacity-60" : ""
       } ${liClassName ?? ""}`}
     >
-      <div className="relative mt-0.5 shrink-0">
+      <div className="relative mt-0.5 row-start-1 col-start-1 self-start">
         {hasImage ? (
           <div className="h-[52px] w-[52px] overflow-hidden rounded-lg border border-line bg-white md:h-16 md:w-16 dark:bg-sage-100">
             <WishThumb wish={wish} />
@@ -1304,8 +1304,7 @@ function WishCard({
           {index + 1}
         </span>
       </div>
-      <div className="flex min-w-0 flex-grow basis-[calc(100%_-_64px)] flex-col gap-2 md:basis-0 md:self-stretch md:justify-between">
-        <div className="flex items-start gap-2">
+      <div className="flex min-w-0 items-start gap-2 row-start-1 col-start-2">
           {isParent && (
             <button
               type="button"
@@ -1344,39 +1343,42 @@ function WishCard({
             </button>
           )}
         </div>
-        {showLeft && (
-          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-            <WishPrice price={wish.price} purchased={purchased} />
-            {wish.link && (
-              <>
-                {wish.price != null && (
-                  <span className="shrink-0 text-[13px] text-muted">·</span>
-                )}
-                <a
-                  href={wish.link}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={(e) => e.stopPropagation()}
-                  className="inline-flex w-fit items-center gap-1.5 text-[13px] font-medium text-[#4a5c50] transition-colors duration-150 hover:text-ink dark:text-muted"
-                >
-                  <span className="md:hidden">Zobacz</span>
-                  <span className="hidden md:inline">Zobacz w sklepie</span>
-                  <ExternalLinkIcon />
-                </a>
-              </>
-            )}
-          </div>
-        )}
-      </div>
-      {(showPill || showControls) && (
-        <div className="flex w-full flex-wrap items-center gap-2 md:w-auto md:self-end">
-          {showPill && <ReservationPill reservation={r} />}
-          {showControls && (
-            <ReservationControls
-              wish={wish}
-              onOptimistic={onOptimistic}
-              onOpenChat={onOpenChat}
-            />
+      {(showLeft || showPill || showControls) && (
+        <div className="row-start-2 col-start-2 contents md:flex md:items-center md:gap-2 md:self-end">
+          {showLeft && (
+            <div className="col-start-2 flex min-w-0 flex-wrap items-center gap-1.5">
+              <WishPrice price={wish.price} purchased={purchased} />
+              {wish.link && (
+                <>
+                  {wish.price != null && (
+                    <span className="shrink-0 text-[13px] text-muted">·</span>
+                  )}
+                  <a
+                    href={wish.link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    className="inline-flex w-fit items-center gap-1.5 text-[13px] font-medium text-[#4a5c50] transition-colors duration-150 hover:text-ink dark:text-muted"
+                  >
+                    <span className="md:hidden">Zobacz</span>
+                    <span className="hidden md:inline">Zobacz w sklepie</span>
+                    <ExternalLinkIcon />
+                  </a>
+                </>
+              )}
+            </div>
+          )}
+          {(showPill || showControls) && (
+            <div className="col-span-2 flex flex-wrap items-center justify-end gap-2 md:col-auto md:ml-auto">
+              {showPill && <ReservationPill reservation={r} />}
+              {showControls && (
+                <ReservationControls
+                  wish={wish}
+                  onOptimistic={onOptimistic}
+                  onOpenChat={onOpenChat}
+                />
+              )}
+            </div>
           )}
         </div>
       )}
