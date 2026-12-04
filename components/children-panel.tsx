@@ -1302,7 +1302,7 @@ function WishCard({
           {index + 1}
         </span>
       </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
+      <div className="flex min-w-0 flex-1 flex-col gap-2 md:self-stretch md:justify-between">
         <div className="flex items-start gap-2">
           {isParent && (
             <button
