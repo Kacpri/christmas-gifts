@@ -984,7 +984,7 @@ function ChildDetail({
 
   return (
     <div className="flex flex-col gap-4">
-      <article className="flex flex-col gap-2.5 rounded-[14px] bg-mist p-4">
+      <article className="flex flex-col gap-2.5 rounded-xl bg-mist p-3">
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
           <span className="inline-flex h-[26px] items-center gap-1.5 rounded-full bg-sage-200 px-2.5 text-xs font-bold text-list-ink">
             <ListIcon />
@@ -1034,7 +1034,7 @@ function ChildDetail({
                 items={localWishes.map((w) => w.id)}
                 strategy={verticalListSortingStrategy}
               >
-                <ul className="flex flex-col gap-2">
+                <ul className="flex flex-col gap-2.5">
                   {localWishes.map((wish, index) => (
                     <SortableChildWishRow
                       key={wish.id}
@@ -1057,7 +1057,7 @@ function ChildDetail({
               </SortableContext>
             </DndContext>
           ) : (
-            <ul className="flex flex-col gap-2">
+            <ul className="flex flex-col gap-2.5">
               {localWishes.map((wish, index) => (
                 <ChildWishRow
                   key={wish.id}
@@ -1225,9 +1225,9 @@ function WishThumb({ wish }: { wish: ChildWish }) {
         type="button"
         onClick={() => setOpen(true)}
         aria-label={`Zobacz zdjęcie: ${wish.text}`}
-        className="h-full w-full cursor-pointer overflow-hidden rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-accent md:absolute md:inset-0"
+        className="h-full w-full cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
       >
-        <img src={wish.imageUrl ?? ""} alt="" className="h-full w-full object-contain" />
+        <img src={wish.imageUrl ?? ""} alt="" className="h-full w-full object-cover" />
       </button>
       {open && wish.imageUrl && (
         <Lightbox src={wish.imageUrl} onClose={() => setOpen(false)} />
@@ -1274,22 +1274,35 @@ function WishCard({
   const r = wish.reservation;
   const hasImage = wish.imageUrl != null;
   const showPill = r != null && !r.isMine;
-  const showBottom = wish.price != null || wish.link != null || showPill;
+  const showControls = !isParent && !(r && !r.isMine);
+  const showActions =
+    wish.price != null || wish.link != null || showPill || showControls;
   return (
     <li
       ref={liRef}
       style={liStyle}
-      className={`grid items-start gap-3 rounded-[14px] bg-surface p-3 ${
-        hasImage
-          ? isParent
-            ? "grid-cols-[minmax(0,1fr)_auto]"
-            : "grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,1fr)_auto_auto]"
-          : isParent
-            ? "grid-cols-[minmax(0,1fr)]"
-            : "grid-cols-[minmax(0,1fr)] md:grid-cols-[minmax(0,1fr)_auto]"
+      className={`flex items-start gap-3 rounded-[10px] border border-[0.5px] border-line bg-surface p-2.5 pl-4 md:gap-3.5 md:p-3 md:pl-[18px] ${
+        purchased ? "opacity-60" : ""
       } ${liClassName ?? ""}`}
     >
-      <div className="col-start-1 row-start-1 flex min-w-0 flex-col gap-1.5 md:self-stretch md:justify-between">
+      <div className="relative mt-0.5 shrink-0">
+        {hasImage ? (
+          <div className="h-[52px] w-[52px] overflow-hidden rounded-lg border border-line bg-white md:h-16 md:w-16 dark:bg-sage-100">
+            <WishThumb wish={wish} />
+          </div>
+        ) : (
+          <div className="flex h-[52px] w-[52px] items-center justify-center rounded-lg border border-dashed border-line bg-mist text-muted md:h-16 md:w-16">
+            <ImageIcon />
+          </div>
+        )}
+        <span
+          style={wishNumberStyle(index)}
+          className="absolute -left-[7px] -top-[7px] flex h-[22px] min-w-[22px] items-center justify-center rounded-full px-1.5 text-xs font-medium"
+        >
+          {index + 1}
+        </span>
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
         <div className="flex items-start gap-2">
           {isParent && (
             <button
@@ -1307,13 +1320,7 @@ function WishCard({
             </button>
           )}
           <span
-            style={wishNumberStyle(index)}
-            className="mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold"
-          >
-            {index + 1}
-          </span>
-          <span
-            className={`min-w-0 text-[15px] font-semibold leading-snug ${
+            className={`line-clamp-3 min-w-0 flex-1 text-[15px] font-semibold leading-snug ${
               purchased ? "text-muted line-through" : "text-ink"
             }`}
           >
@@ -1335,51 +1342,42 @@ function WishCard({
             </button>
           )}
         </div>
-        {showBottom && (
-          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-            <WishPrice price={wish.price} purchased={purchased} />
-            {wish.link && (
-              <>
-                {wish.price != null && (
-                  <span className="shrink-0 text-[13px] text-muted">·</span>
-                )}
-                <a
-                  href={wish.link}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={(e) => e.stopPropagation()}
-                  className="inline-flex w-fit items-center gap-1.5 text-[13px] font-medium text-[#4a5c50] transition-colors duration-150 hover:text-ink dark:text-muted"
-                >
-                  <span className="md:hidden">Zobacz</span>
-                  <span className="hidden md:inline">Zobacz w sklepie</span>
-                  <ExternalLinkIcon />
-                </a>
-              </>
-            )}
-            {showPill && <ReservationPill reservation={r} />}
+        {showActions && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <WishPrice price={wish.price} purchased={purchased} />
+              {wish.link && (
+                <>
+                  {wish.price != null && (
+                    <span className="shrink-0 text-[13px] text-muted">·</span>
+                  )}
+                  <a
+                    href={wish.link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    className="inline-flex w-fit items-center gap-1.5 text-[13px] font-medium text-[#4a5c50] transition-colors duration-150 hover:text-ink dark:text-muted"
+                  >
+                    <span className="md:hidden">Zobacz</span>
+                    <span className="hidden md:inline">Zobacz w sklepie</span>
+                    <ExternalLinkIcon />
+                  </a>
+                </>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {showPill && <ReservationPill reservation={r} />}
+              {showControls && (
+                <ReservationControls
+                  wish={wish}
+                  onOptimistic={onOptimistic}
+                  onOpenChat={onOpenChat}
+                />
+              )}
+            </div>
           </div>
         )}
       </div>
-      {hasImage && (
-        <div className="col-start-2 row-start-1 h-24 w-24 overflow-hidden rounded-xl border border-line bg-white self-stretch dark:bg-sage-100 md:relative md:h-auto">
-          <WishThumb wish={wish} />
-        </div>
-      )}
-      {!isParent && !(r && !r.isMine) && (
-        <div
-          className={
-            hasImage
-              ? "self-center col-start-1 row-start-2 md:col-start-3 md:row-start-1"
-              : "self-center col-start-1 row-start-2 md:col-start-2 md:row-start-1"
-          }
-        >
-          <ReservationControls
-            wish={wish}
-            onOptimistic={onOptimistic}
-            onOpenChat={onOpenChat}
-          />
-        </div>
-      )}
     </li>
   );
 }
@@ -1597,7 +1595,7 @@ function ReservationControls({
             reserveAction(fd());
           }}
           disabled={busy}
-          className="inline-flex max-md:flex-1 items-center justify-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-accent/90 disabled:bg-sage-150 disabled:text-accent-deep"
+          className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-accent/90 disabled:bg-sage-150 disabled:text-accent-deep"
         >
           {reservePending && <SpinnerIcon />}
           Zarezerwuj
@@ -1616,7 +1614,7 @@ function ReservationControls({
             reserveAction(fd(true));
           }}
           disabled={busy}
-          className="inline-flex max-md:flex-1 items-center justify-center gap-1.5 rounded-lg border border-input-line bg-surface px-3 py-1.5 text-[13px] font-semibold text-ink hover:bg-mist disabled:opacity-50"
+          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-input-line bg-surface px-3 py-1.5 text-[13px] font-semibold text-ink hover:bg-mist disabled:opacity-50"
         >
           {reservePending && <SpinnerIcon />}
           Anonimowo
@@ -1738,7 +1736,7 @@ function ReservationControls({
 function ReservationPill({ reservation }: { reservation: ChildReservation }) {
   return (
     <span
-      className={`ml-auto inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${
         reservation.state === "purchased"
           ? "bg-sage-200 text-list-ink"
           : "bg-honey-200 text-honey-800"
