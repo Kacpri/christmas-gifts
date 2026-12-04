@@ -1514,42 +1514,19 @@ function ReservationControls({
   );
 
   const r = wish.reservation;
-  const [pendingAction, setPendingAction] = useState<
-    "reserve" | "anon" | "buy" | "cancel" | "unbuy" | null
-  >(null);
+  const prevRef = useRef<ChildReservation | null>(null);
   const busy = reservePending || cancelPending || buyPending || unbuyPending;
 
   useEffect(() => {
-    if (!pendingAction) return;
-    const state =
-      pendingAction === "buy"
-        ? buyState
-        : pendingAction === "cancel"
-          ? cancelState
-          : pendingAction === "unbuy"
-            ? unbuyState
-            : reserveState;
-    if (!state.ok && !state.error) return;
-    if (state.ok) {
-      if (pendingAction === "reserve" || pendingAction === "anon") {
-        onOptimistic({
-          state: "reserved",
-          isMine: true,
-          anonymous: pendingAction === "anon",
-          reserverName: null,
-        });
-      } else if (r != null) {
-        if (pendingAction === "cancel") {
-          onOptimistic(null);
-        } else if (pendingAction === "buy") {
-          onOptimistic({ ...r, state: "purchased" });
-        } else {
-          onOptimistic({ ...r, state: "reserved" });
-        }
-      }
+    if (
+      reserveState.error ||
+      cancelState.error ||
+      buyState.error ||
+      unbuyState.error
+    ) {
+      onOptimistic(prevRef.current);
     }
-    setPendingAction(null);
-  }, [pendingAction, reserveState, cancelState, buyState, unbuyState, r, onOptimistic]);
+  }, [reserveState, cancelState, buyState, unbuyState, onOptimistic]);
 
   const fd = (anonymous = false) => {
     const f = new FormData();
@@ -1570,26 +1547,38 @@ function ReservationControls({
         <button
           type="button"
           onClick={() => {
-            setPendingAction("reserve");
+            prevRef.current = r;
+            onOptimistic({
+              state: "reserved",
+              isMine: true,
+              anonymous: false,
+              reserverName: null,
+            });
             reserveAction(fd());
           }}
           disabled={busy}
-          className="inline-flex min-w-[136px] items-center justify-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-accent/90 disabled:bg-sage-150 disabled:text-accent-deep"
+          className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-accent/90 disabled:bg-sage-150 disabled:text-accent-deep"
         >
-          {pendingAction === "reserve" && <SpinnerIcon />}
-          {pendingAction === "reserve" ? "Zapisywanie…" : "Zarezerwuj"}
+          {reservePending && <SpinnerIcon />}
+          Zarezerwuj
         </button>
         <button
           type="button"
           onClick={() => {
-            setPendingAction("anon");
+            prevRef.current = r;
+            onOptimistic({
+              state: "reserved",
+              isMine: true,
+              anonymous: true,
+              reserverName: null,
+            });
             reserveAction(fd(true));
           }}
           disabled={busy}
-          className="inline-flex min-w-[136px] items-center justify-center gap-1.5 rounded-lg border border-input-line bg-surface px-3 py-1.5 text-[13px] font-semibold text-ink hover:bg-mist disabled:opacity-50"
+          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-input-line bg-surface px-3 py-1.5 text-[13px] font-semibold text-ink hover:bg-mist disabled:opacity-50"
         >
-          {pendingAction === "anon" && <SpinnerIcon />}
-          {pendingAction === "anon" ? "Zapisywanie…" : "Anonimowo"}
+          {reservePending && <SpinnerIcon />}
+          Anonimowo
         </button>
       </span>
     );
@@ -1610,14 +1599,15 @@ function ReservationControls({
         <button
           type="button"
           onClick={() => {
-            setPendingAction("buy");
+            prevRef.current = r;
+            onOptimistic({ ...r, state: "purchased" });
             buyAction(fd());
           }}
           disabled={busy}
-          className="inline-flex min-w-[136px] items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-accent/90 disabled:bg-sage-150 disabled:text-accent-deep"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-accent/90 disabled:bg-sage-150 disabled:text-accent-deep"
         >
-          {pendingAction === "buy" ? <SpinnerIcon /> : <CheckIcon />}
-          {pendingAction === "buy" ? "Zapisywanie…" : "Kupiony"}
+          {buyPending ? <SpinnerIcon /> : <CheckIcon />}
+          Kupiony
         </button>
         {onOpenChat && (
           <button
@@ -1632,20 +1622,21 @@ function ReservationControls({
         <button
           type="button"
           onClick={() => {
-            setPendingAction("cancel");
+            prevRef.current = r;
+            onOptimistic(null);
             cancelAction(fd());
           }}
           disabled={busy}
-          className="inline-flex min-w-[128px] items-center gap-1.5 rounded-lg border border-input-line bg-surface px-3 py-1.5 text-[13px] font-semibold text-ink hover:bg-mist disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-input-line bg-surface px-3 py-1.5 text-[13px] font-semibold text-ink hover:bg-mist disabled:opacity-50"
         >
-          {pendingAction === "cancel" ? (
+          {cancelPending ? (
             <SpinnerIcon />
           ) : (
             <span className="text-danger">
               <XIcon />
             </span>
           )}
-          {pendingAction === "cancel" ? "Anulowanie…" : "Anuluj"}
+          Anuluj
         </button>
       </span>
     );
@@ -1677,14 +1668,15 @@ function ReservationControls({
         <button
           type="button"
           onClick={() => {
-            setPendingAction("unbuy");
+            prevRef.current = r;
+            onOptimistic({ ...r, state: "reserved" });
             unbuyAction(fd());
           }}
           disabled={busy}
-          className="inline-flex min-w-[120px] items-center justify-center gap-1.5 rounded-lg border border-input-line bg-surface px-3 py-1.5 text-[13px] font-semibold text-ink hover:bg-mist disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-input-line bg-surface px-3 py-1.5 text-[13px] font-semibold text-ink hover:bg-mist disabled:opacity-50"
         >
-          {pendingAction === "unbuy" && <SpinnerIcon />}
-          {pendingAction === "unbuy" ? "Cofnięcie…" : "Cofnij"}
+          {unbuyPending && <SpinnerIcon />}
+          Cofnij
         </button>
       </span>
     );
