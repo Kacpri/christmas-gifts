@@ -1515,21 +1515,11 @@ function ReservationControls({
 
   const r = wish.reservation;
   const prevRef = useRef<ChildReservation | null>(null);
-  const lastActionRef = useRef<"reserve" | "cancel" | "buy" | "unbuy" | null>(
-    null
-  );
-  const [flash, setFlash] = useState<string | null>(null);
-  const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const busy = reservePending || cancelPending || buyPending || unbuyPending;
   const feedback = busy ? (
     <span className="flex items-center gap-1.5 text-[13px] text-muted">
       <SpinnerIcon />
       Zapisywanie…
-    </span>
-  ) : flash ? (
-    <span className="flex items-center gap-1.5 text-[13px] font-medium text-accent">
-      <CheckIcon />
-      {flash}
     </span>
   ) : null;
 
@@ -1543,39 +1533,6 @@ function ReservationControls({
       onOptimistic(prevRef.current);
     }
   }, [reserveState, cancelState, buyState, unbuyState, onOptimistic]);
-
-  useEffect(() => {
-    const last = lastActionRef.current;
-    if (!last) return;
-    const state =
-      last === "reserve"
-        ? reserveState
-        : last === "cancel"
-          ? cancelState
-          : last === "buy"
-            ? buyState
-            : unbuyState;
-    if (!state.ok) return;
-    lastActionRef.current = null;
-    setFlash(
-      last === "reserve"
-        ? "Zarezerwowano"
-        : last === "cancel"
-          ? "Anulowano"
-          : last === "buy"
-            ? "Zapisano"
-            : "Cofnięto"
-    );
-    if (flashTimer.current) clearTimeout(flashTimer.current);
-    flashTimer.current = setTimeout(() => setFlash(null), 1500);
-  }, [reserveState, cancelState, buyState, unbuyState]);
-
-  useEffect(
-    () => () => {
-      if (flashTimer.current) clearTimeout(flashTimer.current);
-    },
-    []
-  );
 
   const fd = (anonymous = false) => {
     const f = new FormData();
@@ -1598,7 +1555,6 @@ function ReservationControls({
           type="button"
           onClick={() => {
             prevRef.current = r;
-            lastActionRef.current = "reserve";
             onOptimistic({
               state: "reserved",
               isMine: true,
@@ -1617,7 +1573,6 @@ function ReservationControls({
           type="button"
           onClick={() => {
             prevRef.current = r;
-            lastActionRef.current = "reserve";
             onOptimistic({
               state: "reserved",
               isMine: true,
@@ -1653,7 +1608,6 @@ function ReservationControls({
           type="button"
           onClick={() => {
             prevRef.current = r;
-            lastActionRef.current = "buy";
             onOptimistic({ ...r, state: "purchased" });
             buyAction(fd());
           }}
@@ -1677,7 +1631,6 @@ function ReservationControls({
           type="button"
           onClick={() => {
             prevRef.current = r;
-            lastActionRef.current = "cancel";
             onOptimistic(null);
             cancelAction(fd());
           }}
@@ -1725,7 +1678,6 @@ function ReservationControls({
           type="button"
           onClick={() => {
             prevRef.current = r;
-            lastActionRef.current = "unbuy";
             onOptimistic({ ...r, state: "reserved" });
             unbuyAction(fd());
           }}
