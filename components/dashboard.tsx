@@ -48,6 +48,7 @@ import {
   type DmParticipant,
   type DmThread,
   type Thread,
+  type ZrutkaChatThread,
 } from "@/components/chats-panel";
 import { ChildrenPanel, type ChildrenData } from "@/components/children-panel";
 import { Countdown } from "@/components/countdown";
@@ -1329,6 +1330,7 @@ export function Dashboard({
     dmThreads: DmThread[];
     anonThreads: AnonDmThread[];
     childThreads: ChildChatThread[];
+    zrutkaThreads: ZrutkaChatThread[];
     kids: ChildPickerItem[];
   };
   groupChat: { me: string; messages: ChatMessage[] };
@@ -1814,6 +1816,7 @@ export function Dashboard({
           dmThreads={chats.dmThreads}
           anonThreads={chats.anonThreads}
           childThreads={chats.childThreads}
+          zrutkaThreads={chats.zrutkaThreads}
           kids={chats.kids}
           openChildRequest={openChildRequest}
           onOpenChildHandled={handleOpenChildHandled}

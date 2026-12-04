@@ -24,6 +24,7 @@ import {
 import {
   DateSeparator,
   MessageBubble,
+  attachReplies,
   dayKey,
   type ChatMessage,
 } from "@/components/message-bubble";
@@ -53,6 +54,7 @@ export function GroupChatSection({
   const [local, setLocal] = useState<ChatMessage[]>(messages);
   const [unread, setUnread] = useState(0);
   const [value, setValue] = useState("");
+  const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [state, sendAction, pending] = useActionState(sendGroupMessage, empty);
   const [clearState, clearAction, clearPending] = useActionState(
     clearGroupChat,
@@ -102,7 +104,7 @@ export function GroupChatSection({
       const { data } = await supabase
         .from("group_messages")
         .select(
-          "id, sender_id, text, image_path, image_width, image_height, created_at, edited_at, deleted_at"
+          "id, sender_id, text, image_path, image_width, image_height, reply_to_id, created_at, edited_at, deleted_at"
         )
         .order("created_at");
       if (cancelled || !data) return;
@@ -121,9 +123,15 @@ export function GroupChatSection({
             imageWidth: m.image_width,
             imageHeight: m.image_height,
             reactions: cur?.reactions ?? [],
+            replyToId: m.reply_to_id ?? null,
+            replyTo: null,
           });
         }
-        return [...byId.values()].sort((a, b) => a.id - b.id);
+        return attachReplies(
+          [...byId.values()].sort((a, b) => a.id - b.id),
+          me,
+          () => "Anonim"
+        );
       });
     })();
     return () => {
@@ -168,25 +176,34 @@ export function GroupChatSection({
               image_path: string | null;
               image_width: number | null;
               image_height: number | null;
+              reply_to_id: number | null;
               created_at: string;
             };
               setLocal((prev) => {
                 if (prev.some((x) => x.id === m.id)) return prev;
-                return [
-                  ...prev,
-                  {
-                    id: m.id,
-                    senderId: m.sender_id,
-                    text: m.text,
-                    createdAt: m.created_at,
-                    editedAt: null,
-                    deleted: false,
-                    imageUrl: m.image_path ? chatPhotoUrl(m.image_path) : null,
-                    imageWidth: m.image_width,
-                    imageHeight: m.image_height,
-                    reactions: [],
-                  },
-                ];
+                return attachReplies(
+                  [
+                    ...prev,
+                    {
+                      id: m.id,
+                      senderId: m.sender_id,
+                      text: m.text,
+                      createdAt: m.created_at,
+                      editedAt: null,
+                      deleted: false,
+                      imageUrl: m.image_path
+                        ? chatPhotoUrl(m.image_path)
+                        : null,
+                      imageWidth: m.image_width,
+                      imageHeight: m.image_height,
+                      reactions: [],
+                      replyToId: m.reply_to_id ?? null,
+                      replyTo: null,
+                    },
+                  ],
+                  me,
+                  () => "Anonim"
+                );
               });
               if (
                 !localRef.current.some((x) => x.id === m.id) &&
@@ -378,6 +395,16 @@ export function GroupChatSection({
     []
   );
 
+  const handleReply = useCallback((m: ChatMessage) => {
+    setReplyTo(m);
+  }, []);
+  const handleQuoteClick = useCallback((id: number) => {
+    const el = boxRef.current;
+    if (!el) return;
+    const target = el.querySelector(`[data-msg-id="${id}"]`);
+    if (target) target.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, []);
+
   useLayoutEffect(() => {
     const prev = anchorRef.current;
     if (prev == null) return;
@@ -468,6 +495,7 @@ export function GroupChatSection({
                   <DateSeparator createdAt={m.createdAt} />
                 )}
                 <div
+                  data-msg-id={m.id}
                   className={`flex ${
                     m.senderId === me ? "justify-end" : "justify-start"
                   } ${
@@ -483,6 +511,8 @@ export function GroupChatSection({
                     isOwn={m.senderId === me}
                     meId={me}
                     onToggleReaction={handleToggleReaction}
+                    onReply={handleReply}
+                    onQuoteClick={handleQuoteClick}
                     editAction={editGroupMessage}
                     deleteAction={deleteGroupMessage}
                   />
@@ -518,6 +548,29 @@ export function GroupChatSection({
           }}
           className="flex flex-col gap-2 bg-surface p-3"
         >
+          {replyTo && (
+            <div className="flex items-center gap-2 rounded-xl border border-input-line bg-mist px-3 py-2">
+              <span className="min-w-0 flex-1">
+                <span className="block text-xs font-semibold text-ink">
+                  {replyTo.senderId === me ? "Ty" : "Anonim"}
+                </span>
+                <span className="block truncate text-xs text-muted">
+                  {replyTo.deleted
+                    ? "Wiadomość usunięta"
+                    : replyTo.text || "Zdjęcie"}
+                </span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setReplyTo(null)}
+                aria-label="Anuluj odpowiedź"
+                className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-muted hover:bg-surface"
+              >
+                ×
+              </button>
+            </div>
+          )}
+          <input type="hidden" name="reply_to_id" value={replyTo?.id ?? ""} />
           {photo.previewUrl && (
             <span className="relative inline-block">
               <img

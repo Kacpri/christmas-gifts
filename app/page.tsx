@@ -6,8 +6,11 @@ import {
   type DmParticipant,
   type DmThread,
   type Thread,
+  type ZrutkaChatThread,
 } from "@/components/chats-panel";
+import { type ChildWishZrutka } from "@/components/children-panel";
 import { Dashboard, type GiftsData } from "@/components/dashboard";
+import { attachReplies } from "@/components/message-bubble";
 import type { Wish } from "@/components/wish-form";
 import { declineName } from "@/lib/declension";
 import type { DishCategory } from "@/lib/dishes";
@@ -42,6 +45,8 @@ export default async function Home() {
     { data: childParentRows },
     { data: childWishRows },
     { data: childReservationRows },
+    { data: zrutkaRows },
+    { data: zrutkaMemberRows },
     { data: playlistTrackRows },
   ] = await Promise.all([
     supabase
@@ -72,7 +77,7 @@ export default async function Home() {
     supabase
       .from("messages")
       .select(
-        "id, lottery_type, drawer_id, drawee_id, sender_id, text, image_path, image_width, image_height, created_at, edited_at, deleted_at"
+        "id, lottery_type, drawer_id, drawee_id, sender_id, text, image_path, image_width, image_height, reply_to_id, created_at, edited_at, deleted_at"
       )
       .or(`drawer_id.eq.${user.id},drawee_id.eq.${user.id}`)
       .order("created_at"),
@@ -95,7 +100,7 @@ export default async function Home() {
     supabase
       .from("dm_messages")
       .select(
-        "id, sender_id, recipient_id, text, image_path, image_width, image_height, created_at, edited_at, deleted_at"
+        "id, sender_id, recipient_id, text, image_path, image_width, image_height, reply_to_id, created_at, edited_at, deleted_at"
       )
       .or(`sender_id.eq.${user.id},recipient_id.eq.${user.id}`)
       .order("created_at"),
@@ -110,7 +115,7 @@ export default async function Home() {
     supabase
       .from("anon_dm_messages")
       .select(
-        "id, conversation_id, sender_id, text, created_at, edited_at, deleted_at"
+        "id, conversation_id, sender_id, text, reply_to_id, created_at, edited_at, deleted_at"
       )
       .order("created_at"),
     supabase
@@ -129,6 +134,13 @@ export default async function Home() {
       .select("id, child_id, text, link, price, image_path")
       .order("pos"),
     supabase.rpc("child_reservation_data"),
+    supabase
+      .from("zrutki")
+      .select("id, child_wish_id, creator_id, target_amount, status, created_at")
+      .order("created_at"),
+    supabase
+      .from("zrutka_members")
+      .select("zrutka_id, user_id, share, joined_at"),
     supabase
       .from("playlist_tracks")
       .select(
@@ -192,6 +204,42 @@ export default async function Home() {
     is_anonymous: boolean;
     reserver_name: string | null;
   }[];
+  const zrutkas = (zrutkaRows ?? []) as {
+    id: number;
+    child_wish_id: number;
+    creator_id: string;
+    target_amount: number;
+    status: string;
+    created_at: string;
+  }[];
+  const zrutkaMembers = (zrutkaMemberRows ?? []) as {
+    zrutka_id: number;
+    user_id: string;
+    share: number;
+    joined_at: string;
+  }[];
+  const zrutkaByWish = new Map<number, ChildWishZrutka>();
+  for (const z of zrutkas) {
+    if (z.status !== "active") continue;
+    const members = zrutkaMembers
+      .filter((m) => m.zrutka_id === z.id)
+      .sort((a, b) => (a.joined_at < b.joined_at ? -1 : 1));
+    const mine = members.find((m) => m.user_id === user.id);
+    zrutkaByWish.set(z.child_wish_id, {
+      id: z.id,
+      target: z.target_amount,
+      collected: members.reduce((s, m) => s + m.share, 0),
+      memberCount: members.length,
+      isMine: mine != null,
+      myShare: mine?.share ?? null,
+      isCreator: z.creator_id === user.id,
+      members: members.map((m) => ({
+        id: m.user_id,
+        name: nameById.get(m.user_id) ?? "??",
+        share: m.share,
+      })),
+    });
+  }
   const kids = (childRows ?? []).map((c) => {
     const parents = (childParentRows ?? [])
       .filter((p) => p.child_id === c.id)
@@ -230,6 +278,7 @@ export default async function Home() {
                   reserverName: r.reserver_name,
                 }
               : null,
+            zrutka: zrutkaByWish.get(w.id) ?? null,
           };
         }),
     };
@@ -381,7 +430,7 @@ export default async function Home() {
   const { data: groupMessagesData } = await supabase
     .from("group_messages")
     .select(
-      "id, sender_id, text, image_path, image_width, image_height, created_at, edited_at, deleted_at"
+      "id, sender_id, text, image_path, image_width, image_height, reply_to_id, created_at, edited_at, deleted_at"
     )
     .order("created_at");
   const groupMessages = (groupMessagesData ?? []) as {
@@ -391,6 +440,7 @@ export default async function Home() {
     image_path: string | null;
     image_width: number | null;
     image_height: number | null;
+    reply_to_id: number | null;
     created_at: string;
     edited_at: string | null;
     deleted_at: string | null;
@@ -503,23 +553,30 @@ export default async function Home() {
           r.drawer_id === a.drawer_id &&
           r.drawee_id === a.drawee_id
       );
+      const knowOther = a.drawer_id === user.id;
       return {
         lotteryType: a.lottery_type,
         drawerId: a.drawer_id,
         draweeId: a.drawee_id,
         label,
-        messages: msgs.map((m) => ({
-          id: m.id,
-          senderId: m.sender_id,
-          text: m.text,
-          createdAt: m.created_at,
-          editedAt: m.edited_at,
-          deleted: m.deleted_at != null,
-          imageUrl: m.image_path ? `${photoBase}/${m.image_path}` : null,
-          imageWidth: m.image_width,
-          imageHeight: m.image_height,
-          reactions: reactionsFor(lotteryReactionsByMsg, m.id),
-        })),
+        messages: attachReplies(
+          msgs.map((m) => ({
+            id: m.id,
+            senderId: m.sender_id,
+            text: m.text,
+            createdAt: m.created_at,
+            editedAt: m.edited_at,
+            deleted: m.deleted_at != null,
+            imageUrl: m.image_path ? `${photoBase}/${m.image_path}` : null,
+            imageWidth: m.image_width,
+            imageHeight: m.image_height,
+            reactions: reactionsFor(lotteryReactionsByMsg, m.id),
+            replyToId: m.reply_to_id,
+            replyTo: null,
+          })),
+          user.id,
+          (id) => (knowOther ? (nameById.get(id) ?? "??") : "Anonim")
+        ),
         unread: msgs.filter(
           (m) =>
             m.deleted_at == null &&
@@ -563,6 +620,7 @@ export default async function Home() {
     image_path: string | null;
     image_width: number | null;
     image_height: number | null;
+    reply_to_id: number | null;
     created_at: string;
     edited_at: string | null;
     deleted_at: string | null;
@@ -584,18 +642,24 @@ export default async function Home() {
       peerId,
       label: nameById.get(peerId) ?? "??",
       avatarUrl: avatarById.get(peerId) ?? null,
-      messages: peerMsgs.map((m) => ({
-        id: m.id,
-        senderId: m.sender_id,
-        text: m.text,
-        createdAt: m.created_at,
-        editedAt: m.edited_at,
-        deleted: m.deleted_at != null,
-        imageUrl: m.image_path ? `${photoBase}/${m.image_path}` : null,
-        imageWidth: m.image_width,
-        imageHeight: m.image_height,
-        reactions: reactionsFor(dmReactionsByMsg, m.id),
-      })),
+      messages: attachReplies(
+        peerMsgs.map((m) => ({
+          id: m.id,
+          senderId: m.sender_id,
+          text: m.text,
+          createdAt: m.created_at,
+          editedAt: m.edited_at,
+          deleted: m.deleted_at != null,
+          imageUrl: m.image_path ? `${photoBase}/${m.image_path}` : null,
+          imageWidth: m.image_width,
+          imageHeight: m.image_height,
+          reactions: reactionsFor(dmReactionsByMsg, m.id),
+          replyToId: m.reply_to_id,
+          replyTo: null,
+        })),
+        user.id,
+        (id) => nameById.get(id) ?? "Anonim"
+      ),
       unread: peerMsgs.filter(
         (m) =>
           m.deleted_at == null &&
@@ -615,6 +679,7 @@ export default async function Home() {
     conversation_id: number;
     sender_id: string;
     text: string;
+    reply_to_id: number | null;
     created_at: string;
     edited_at: string | null;
     deleted_at: string | null;
@@ -633,18 +698,24 @@ export default async function Home() {
       isAnonSender,
       peerName: isAnonSender ? (nameById.get(peerId) ?? "??") : "Anonim",
       peerAvatarUrl: isAnonSender ? (avatarById.get(peerId) ?? null) : null,
-      messages: convMsgs.map((m) => ({
-        id: m.id,
-        senderId: m.sender_id === user.id ? user.id : "anon",
-        text: m.text,
-        createdAt: m.created_at,
-        editedAt: m.edited_at,
-        deleted: m.deleted_at != null,
-        imageUrl: null,
-        imageWidth: null,
-        imageHeight: null,
-        reactions: reactionsFor(anonReactionsByMsg, m.id),
-      })),
+      messages: attachReplies(
+        convMsgs.map((m) => ({
+          id: m.id,
+          senderId: m.sender_id === user.id ? user.id : "anon",
+          text: m.text,
+          createdAt: m.created_at,
+          editedAt: m.edited_at,
+          deleted: m.deleted_at != null,
+          imageUrl: null,
+          imageWidth: null,
+          imageHeight: null,
+          reactions: reactionsFor(anonReactionsByMsg, m.id),
+          replyToId: m.reply_to_id,
+          replyTo: null,
+        })),
+        user.id,
+        () => "Anonim"
+      ),
       unread: convMsgs.filter(
         (m) =>
           m.deleted_at == null &&
@@ -682,7 +753,7 @@ export default async function Home() {
       ? supabase
           .from("child_chat_messages")
           .select(
-            "id, conversation_id, sender_id, text, image_path, image_width, image_height, created_at, edited_at, deleted_at"
+            "id, conversation_id, sender_id, text, image_path, image_width, image_height, reply_to_id, created_at, edited_at, deleted_at"
           )
           .in("conversation_id", childConvIds)
           .order("created_at")
@@ -706,6 +777,7 @@ export default async function Home() {
     image_path: string | null;
     image_width: number | null;
     image_height: number | null;
+    reply_to_id: number | null;
     created_at: string;
     edited_at: string | null;
     deleted_at: string | null;
@@ -758,14 +830,105 @@ export default async function Home() {
       peerAvatarUrl,
       isAnon: !named,
       senderNames,
-      messages: convMsgs.map((m) => {
-        const anonSide = !isOpener && m.sender_id === openerId && !named;
-        return {
+      messages: attachReplies(
+        convMsgs.map((m) => {
+          const anonSide = !isOpener && m.sender_id === openerId && !named;
+          return {
+            id: m.id,
+            senderId: anonSide ? "anon" : m.sender_id,
+            senderName: anonSide
+              ? "Anonim"
+              : (senderNames[m.sender_id] ?? null),
+            text: m.text,
+            createdAt: m.created_at,
+            editedAt: m.edited_at,
+            deleted: m.deleted_at != null,
+            imageUrl: m.image_path ? `${photoBase}/${m.image_path}` : null,
+            imageWidth: m.image_width,
+            imageHeight: m.image_height,
+            reactions: reactionsFor(childReactionsByMsg, m.id),
+            replyToId: m.reply_to_id,
+            replyTo: null,
+          };
+        }),
+        user.id,
+        (id) => senderNames[id] ?? "Anonim"
+      ),
+      unread: convMsgs.filter(
+        (m) =>
+          m.deleted_at == null &&
+          m.sender_id !== user.id &&
+          (!read || m.created_at > read.last_read_at)
+      ).length,
+    };
+  });
+
+  const myZrutkaIds = new Set(
+    zrutkaMembers.filter((m) => m.user_id === user.id).map((m) => m.zrutka_id)
+  );
+  const myZrutkaRows = zrutkas.filter((z) => myZrutkaIds.has(z.id));
+  const myZrutkaIdList = myZrutkaRows.map((z) => z.id);
+  const [
+    { data: zrutkaMsgRows },
+    { data: zrutkaReadRows },
+    { data: zrutkaReactionRows },
+  ] = await Promise.all([
+    myZrutkaIdList.length > 0
+      ? supabase
+          .from("zrutka_chat_messages")
+          .select(
+            "id, zrutka_id, sender_id, text, image_path, image_width, image_height, reply_to_id, created_at, edited_at, deleted_at"
+          )
+          .in("zrutka_id", myZrutkaIdList)
+          .order("created_at")
+      : Promise.resolve({ data: [] as unknown[] }),
+    myZrutkaIdList.length > 0
+      ? supabase
+          .from("zrutka_chat_reads")
+          .select("zrutka_id, last_read_at")
+          .eq("user_id", user.id)
+          .in("zrutka_id", myZrutkaIdList)
+      : Promise.resolve({ data: [] as unknown[] }),
+    supabase
+      .from("zrutka_chat_message_reactions")
+      .select("message_id, user_id, emoji"),
+  ]);
+  const zrutkaMsgsAll = (zrutkaMsgRows ?? []) as {
+    id: number;
+    zrutka_id: number;
+    sender_id: string;
+    text: string;
+    image_path: string | null;
+    image_width: number | null;
+    image_height: number | null;
+    reply_to_id: number | null;
+    created_at: string;
+    edited_at: string | null;
+    deleted_at: string | null;
+  }[];
+  const zrutkaReads = (zrutkaReadRows ?? []) as {
+    zrutka_id: number;
+    last_read_at: string;
+  }[];
+  const zrutkaReactionsByMsg = reactionRowsByMessage(zrutkaReactionRows);
+  const wishById = new Map((childWishRows ?? []).map((w) => [w.id, w]));
+  const childById = new Map((childRows ?? []).map((c) => [c.id, c]));
+  const zrutkaChatThreads: ZrutkaChatThread[] = myZrutkaRows.map((z) => {
+    const wish = wishById.get(z.child_wish_id);
+    const child = wish ? childById.get(wish.child_id) : undefined;
+    const convMsgs = zrutkaMsgsAll.filter((m) => m.zrutka_id === z.id);
+    const read = zrutkaReads.find((r) => r.zrutka_id === z.id);
+    return {
+      zrutkaId: z.id,
+      childName: child?.name ?? "??",
+      wishText: wish?.text ?? "",
+      target: z.target_amount,
+      status: z.status as "active" | "closed",
+      messages: attachReplies(
+        convMsgs.map((m) => ({
           id: m.id,
-          senderId: anonSide ? "anon" : m.sender_id,
-          senderName: anonSide
-            ? "Anonim"
-            : (senderNames[m.sender_id] ?? null),
+          senderId: m.sender_id,
+          senderName: nameById.get(m.sender_id) ?? "??",
           text: m.text,
           createdAt: m.created_at,
           editedAt: m.edited_at,
@@ -773,9 +936,13 @@ export default async function Home() {
           imageUrl: m.image_path ? `${photoBase}/${m.image_path}` : null,
           imageWidth: m.image_width,
           imageHeight: m.image_height,
-          reactions: reactionsFor(childReactionsByMsg, m.id),
-        };
-      }),
+          reactions: reactionsFor(zrutkaReactionsByMsg, m.id),
+          replyToId: m.reply_to_id,
+          replyTo: null,
+        })),
+        user.id,
+        (id) => nameById.get(id) ?? "Anonim"
+      ),
       unread: convMsgs.filter(
         (m) =>
           m.deleted_at == null &&
@@ -810,6 +977,7 @@ export default async function Home() {
         dmThreads,
         anonThreads,
         childThreads: childChatThreads,
+        zrutkaThreads: zrutkaChatThreads,
         kids: kids.map((k) => ({
           id: k.id,
           name: k.name,
@@ -825,18 +993,24 @@ export default async function Home() {
       }}
       groupChat={{
         me: user.id,
-        messages: groupMessages.map((m) => ({
-          id: m.id,
-          senderId: m.sender_id,
-          text: m.text,
-          createdAt: m.created_at,
-          editedAt: m.edited_at,
-          deleted: m.deleted_at != null,
-          imageUrl: m.image_path ? `${photoBase}/${m.image_path}` : null,
-          imageWidth: m.image_width,
-          imageHeight: m.image_height,
-          reactions: reactionsFor(groupReactionsByMsg, m.id),
-        })),
+        messages: attachReplies(
+          groupMessages.map((m) => ({
+            id: m.id,
+            senderId: m.sender_id,
+            text: m.text,
+            createdAt: m.created_at,
+            editedAt: m.edited_at,
+            deleted: m.deleted_at != null,
+            imageUrl: m.image_path ? `${photoBase}/${m.image_path}` : null,
+            imageWidth: m.image_width,
+            imageHeight: m.image_height,
+            reactions: reactionsFor(groupReactionsByMsg, m.id),
+            replyToId: m.reply_to_id,
+            replyTo: null,
+          })),
+          user.id,
+          () => "Anonim"
+        ),
       }}
       wishes={{
         wishes: myWishes ?? [],

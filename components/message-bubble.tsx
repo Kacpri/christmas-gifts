@@ -19,6 +19,13 @@ import { useMediaQuery } from "@/lib/use-media-query";
 
 const empty: ActionResult = { ok: false };
 
+export type ReplyRef = {
+  id: number;
+  senderName: string;
+  text: string;
+  deleted: boolean;
+};
+
 export type ChatMessage = {
   id: number;
   senderId: string;
@@ -31,7 +38,31 @@ export type ChatMessage = {
   imageWidth: number | null;
   imageHeight: number | null;
   reactions: ReactionGroup[];
+  replyToId: number | null;
+  replyTo: ReplyRef | null;
 };
+
+export function attachReplies(
+  list: ChatMessage[],
+  meId: string,
+  nameOf: (senderId: string) => string
+): ChatMessage[] {
+  const byId = new Map(list.map((m) => [m.id, m]));
+  return list.map((m) => {
+    if (m.replyToId == null) return m;
+    const t = byId.get(m.replyToId);
+    if (!t) return m;
+    return {
+      ...m,
+      replyTo: {
+        id: t.id,
+        senderName: t.senderId === meId ? "Ty" : nameOf(t.senderId),
+        text: t.text,
+        deleted: t.deleted,
+      },
+    };
+  });
+}
 
 export const dayKey = (iso: string) => {
   const d = new Date(iso);
@@ -105,6 +136,8 @@ function MessageBubbleBase({
   editAction,
   deleteAction,
   onToggleReaction,
+  onReply,
+  onQuoteClick,
 }: {
   message: ChatMessage;
   isOwn: boolean;
@@ -115,6 +148,8 @@ function MessageBubbleBase({
   ) => Promise<ActionResult>;
   deleteAction: (formData: FormData) => Promise<ActionResult>;
   onToggleReaction?: (messageId: number, emoji: string) => void;
+  onReply?: (message: ChatMessage) => void;
+  onQuoteClick?: (messageId: number) => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [editValue, setEditValue] = useState("");
@@ -300,6 +335,13 @@ function MessageBubbleBase({
           </form>
         ) : (
           <>
+            {message.replyTo && (
+              <QuoteBlock
+                quote={message.replyTo}
+                isOwn={isOwn}
+                onClick={onQuoteClick}
+              />
+            )}
             {message.imageUrl && (
               <button
                 type="button"
@@ -343,6 +385,31 @@ function MessageBubbleBase({
                   }`}
                 >
                   <DotsIcon />
+                </button>
+              )}
+              {onReply && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onReply(message);
+                  }}
+                  onTouchStart={(e) => e.stopPropagation()}
+                  onTouchMove={(e) => e.stopPropagation()}
+                  onTouchEnd={(e) => e.stopPropagation()}
+                  aria-label="Odpowiedz"
+                  title="Odpowiedz"
+                  className={`-my-1 flex h-6 w-6 items-center justify-center rounded ${
+                    isOwn
+                      ? "text-white/60 hover:text-white"
+                      : "text-faint hover:text-ink"
+                  } ${
+                    isDesktop
+                      ? "opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                      : "opacity-100"
+                  }`}
+                >
+                  <ReplyIcon />
                 </button>
               )}
               <button
@@ -574,5 +641,63 @@ function DotsIcon() {
       <circle cx="19" cy="12" r="1" />
       <circle cx="5" cy="12" r="1" />
     </svg>
+  );
+}
+
+function ReplyIcon() {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <polyline points="9 17 4 12 9 7" />
+      <path d="M20 18v-2a4 4 0 0 0-4-4H4" />
+    </svg>
+  );
+}
+
+function QuoteBlock({
+  quote,
+  isOwn,
+  onClick,
+}: {
+  quote: ReplyRef;
+  isOwn: boolean;
+  onClick?: (messageId: number) => void;
+}) {
+  return (
+    <button
+      type="button"
+      disabled={quote.deleted}
+      onClick={(e) => {
+        e.stopPropagation();
+        if (!quote.deleted) onClick?.(quote.id);
+      }}
+      className={`mb-1.5 block w-full rounded-lg border-l-2 px-2 py-1 text-left ${
+        isOwn ? "border-white/50 bg-white/15" : "border-accent bg-mist"
+      } ${quote.deleted ? "cursor-default" : "cursor-pointer"}`}
+    >
+      <span
+        className={`block text-xs font-semibold ${
+          isOwn ? "text-white" : "text-ink"
+        }`}
+      >
+        {quote.senderName}
+      </span>
+      <span
+        className={`block truncate text-xs ${
+          isOwn ? "text-white/80" : "text-muted"
+        }`}
+      >
+        {quote.deleted ? "Wiadomość usunięta" : quote.text || "Zdjęcie"}
+      </span>
+    </button>
   );
 }

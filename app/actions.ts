@@ -41,6 +41,13 @@ async function getListBudget(
   return effectiveListBudget(data?.list_budget ?? null);
 }
 
+function replyToIdOf(formData: FormData): number | null {
+  const raw = String(formData.get("reply_to_id") ?? "").trim();
+  if (!raw) return null;
+  const id = Number(raw);
+  return Number.isInteger(id) && id > 0 ? id : null;
+}
+
 export async function signOut() {
   const supabase = await createClient();
   await supabase.auth.signOut();
@@ -631,6 +638,7 @@ export async function sendMessage(
     image_path: photo.path,
     image_width: imageWidth,
     image_height: imageHeight,
+    reply_to_id: replyToIdOf(formData),
   });
   if (error) return { ok: false, error: error.message };
   await touchThreadRead(supabase, user.id, lotteryType, drawerId, draweeId);
@@ -702,6 +710,7 @@ export async function sendGroupMessage(
     image_path: photo.path,
     image_width: imageWidth,
     image_height: imageHeight,
+    reply_to_id: replyToIdOf(formData),
   });
   if (error) return { ok: false, error: error.message };
   revalidatePath("/");
@@ -805,6 +814,7 @@ export async function sendDm(
     image_path: photo.path,
     image_width: imageWidth,
     image_height: imageHeight,
+    reply_to_id: replyToIdOf(formData),
   });
   if (error) return { ok: false, error: error.message };
   await supabase
@@ -906,6 +916,7 @@ export async function sendAnonDm(
       conversation_id: conversationId,
       sender_id: user.id,
       text,
+      reply_to_id: replyToIdOf(formData),
     });
   if (error) return { ok: false, error: error.message };
   await supabase
@@ -1035,6 +1046,7 @@ export async function sendChildChatMessage(
     image_path: photo.path,
     image_width: imageWidth,
     image_height: imageHeight,
+    reply_to_id: replyToIdOf(formData),
   });
   if (error) return { ok: false, error: error.message };
   await supabase
@@ -2175,4 +2187,362 @@ export async function unmarkChildWishPurchased(
   });
   if (error) return { ok: false, error: error.message };
   return { ok: true };
+}
+
+async function zrutkaForUser(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+  zrutkaId: number
+): Promise<{
+  zrutka: {
+    id: number;
+    child_wish_id: number;
+    creator_id: string;
+    target_amount: number;
+    status: string;
+  };
+  isMember: boolean;
+} | null> {
+  const { data: z } = await supabase
+    .from("zrutki")
+    .select("id, child_wish_id, creator_id, target_amount, status")
+    .eq("id", zrutkaId)
+    .maybeSingle();
+  if (!z) return null;
+  const { data: m } = await supabase
+    .from("zrutka_members")
+    .select("user_id")
+    .eq("zrutka_id", zrutkaId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  return { zrutka: z, isMember: m !== null };
+}
+
+export async function createZrutka(
+  _prev: ActionResult,
+  formData: FormData
+): Promise<ActionResult> {
+  const { supabase, user } = await requireUser();
+  const wishId = Number(formData.get("wish_id"));
+  if (!Number.isInteger(wishId) || wishId <= 0) {
+    return { ok: false, error: "Nieprawidłowe życzenie." };
+  }
+  const parsedShare = parsePrice(String(formData.get("share") ?? "").trim());
+  if (parsedShare.kind !== "value" || parsedShare.grosze <= 0) {
+    return { ok: false, error: "Podaj kwotę swojego udziału." };
+  }
+  const { data: wish } = await supabase
+    .from("child_wishes")
+    .select("id, price")
+    .eq("id", wishId)
+    .maybeSingle();
+  if (!wish) return { ok: false, error: "Nieprawidłowe życzenie." };
+  const parsedTarget = parsePrice(String(formData.get("target") ?? "").trim());
+  let target: number;
+  if (parsedTarget.kind === "value") {
+    if (parsedTarget.grosze <= 0) {
+      return { ok: false, error: "Cel musi być dodatnią kwotą." };
+    }
+    target = parsedTarget.grosze / 100;
+  } else if (wish.price != null) {
+    target = wish.price;
+  } else {
+    return { ok: false, error: "Podaj kwotę celu zrzutki." };
+  }
+  const { data: reservation } = await supabase
+    .from("child_wish_reservations")
+    .select("child_wish_id")
+    .eq("child_wish_id", wishId)
+    .maybeSingle();
+  if (reservation) {
+    return {
+      ok: false,
+      error: "Ten prezent jest już zarezerwowany — zrzutka jest niedostępna.",
+    };
+  }
+  const { data: zrutka, error } = await supabase
+    .from("zrutki")
+    .insert({
+      child_wish_id: wishId,
+      creator_id: user.id,
+      target_amount: target,
+    })
+    .select("id")
+    .single();
+  if (error) {
+    return {
+      ok: false,
+      error:
+        error.code === "23505"
+          ? "To życzenie ma już aktywną zrzutkę."
+          : error.message,
+    };
+  }
+  const { error: memberError } = await supabase
+    .from("zrutka_members")
+    .insert({
+      zrutka_id: zrutka.id,
+      user_id: user.id,
+      share: parsedShare.grosze / 100,
+    });
+  if (memberError) return { ok: false, error: memberError.message };
+  revalidatePath("/");
+  return { ok: true };
+}
+
+export async function joinZrutka(
+  _prev: ActionResult,
+  formData: FormData
+): Promise<ActionResult> {
+  const { supabase, user } = await requireUser();
+  const zrutkaId = Number(formData.get("zrutka_id"));
+  if (!Number.isInteger(zrutkaId) || zrutkaId <= 0) {
+    return { ok: false, error: "Nieprawidłowa zrzutka." };
+  }
+  const parsedShare = parsePrice(String(formData.get("share") ?? "").trim());
+  if (parsedShare.kind !== "value" || parsedShare.grosze <= 0) {
+    return { ok: false, error: "Podaj kwotę swojego udziału." };
+  }
+  const found = await zrutkaForUser(supabase, user.id, zrutkaId);
+  if (!found) return { ok: false, error: "Nieprawidłowa zrzutka." };
+  if (found.zrutka.status !== "active") {
+    return { ok: false, error: "Ta zrzutka jest już zakończona." };
+  }
+  if (found.isMember) {
+    return { ok: false, error: "Jesteś już uczestnikiem tej zrzutki." };
+  }
+  const { error } = await supabase.from("zrutka_members").insert({
+    zrutka_id: zrutkaId,
+    user_id: user.id,
+    share: parsedShare.grosze / 100,
+  });
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/");
+  return { ok: true };
+}
+
+export async function updateZrutkaShare(
+  _prev: ActionResult,
+  formData: FormData
+): Promise<ActionResult> {
+  const { supabase, user } = await requireUser();
+  const zrutkaId = Number(formData.get("zrutka_id"));
+  if (!Number.isInteger(zrutkaId) || zrutkaId <= 0) {
+    return { ok: false, error: "Nieprawidłowa zrzutka." };
+  }
+  const parsedShare = parsePrice(String(formData.get("share") ?? "").trim());
+  if (parsedShare.kind !== "value" || parsedShare.grosze <= 0) {
+    return { ok: false, error: "Podaj kwotę swojego udziału." };
+  }
+  const found = await zrutkaForUser(supabase, user.id, zrutkaId);
+  if (!found) return { ok: false, error: "Nieprawidłowa zrzutka." };
+  if (found.zrutka.status !== "active") {
+    return { ok: false, error: "Ta zrzutka jest już zakończona." };
+  }
+  if (!found.isMember) {
+    return { ok: false, error: "Nie jesteś uczestnikiem tej zrzutki." };
+  }
+  const { error } = await supabase
+    .from("zrutka_members")
+    .update({ share: parsedShare.grosze / 100 })
+    .eq("zrutka_id", zrutkaId)
+    .eq("user_id", user.id);
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/");
+  return { ok: true };
+}
+
+export async function leaveZrutka(
+  _prev: ActionResult,
+  formData: FormData
+): Promise<ActionResult> {
+  const { supabase, user } = await requireUser();
+  const zrutkaId = Number(formData.get("zrutka_id"));
+  if (!Number.isInteger(zrutkaId) || zrutkaId <= 0) {
+    return { ok: false, error: "Nieprawidłowa zrzutka." };
+  }
+  const found = await zrutkaForUser(supabase, user.id, zrutkaId);
+  if (!found) return { ok: false, error: "Nieprawidłowa zrzutka." };
+  if (found.zrutka.creator_id === user.id) {
+    return {
+      ok: false,
+      error: "Twórca zrzutki nie może z niej wyjść — zakończ zrzutkę.",
+    };
+  }
+  if (!found.isMember) {
+    return { ok: false, error: "Nie jesteś uczestnikiem tej zrzutki." };
+  }
+  const { error } = await supabase
+    .from("zrutka_members")
+    .delete()
+    .eq("zrutka_id", zrutkaId)
+    .eq("user_id", user.id);
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/");
+  return { ok: true };
+}
+
+export async function closeZrutka(
+  _prev: ActionResult,
+  formData: FormData
+): Promise<ActionResult> {
+  const { supabase, user } = await requireUser();
+  const zrutkaId = Number(formData.get("zrutka_id"));
+  if (!Number.isInteger(zrutkaId) || zrutkaId <= 0) {
+    return { ok: false, error: "Nieprawidłowa zrzutka." };
+  }
+  const found = await zrutkaForUser(supabase, user.id, zrutkaId);
+  if (!found) return { ok: false, error: "Nieprawidłowa zrzutka." };
+  if (found.zrutka.creator_id !== user.id) {
+    return { ok: false, error: "Tylko twórca może zakończyć zrzutkę." };
+  }
+  if (found.zrutka.status !== "active") {
+    return { ok: false, error: "Ta zrzutka jest już zakończona." };
+  }
+  const { error } = await supabase
+    .from("zrutki")
+    .update({ status: "closed", closed_at: new Date().toISOString() })
+    .eq("id", zrutkaId);
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/");
+  return { ok: true };
+}
+
+export async function updateZrutkaTarget(
+  _prev: ActionResult,
+  formData: FormData
+): Promise<ActionResult> {
+  const { supabase, user } = await requireUser();
+  const zrutkaId = Number(formData.get("zrutka_id"));
+  if (!Number.isInteger(zrutkaId) || zrutkaId <= 0) {
+    return { ok: false, error: "Nieprawidłowa zrzutka." };
+  }
+  const parsedTarget = parsePrice(String(formData.get("target") ?? "").trim());
+  if (parsedTarget.kind !== "value" || parsedTarget.grosze <= 0) {
+    return { ok: false, error: "Cel musi być dodatnią kwotą." };
+  }
+  const found = await zrutkaForUser(supabase, user.id, zrutkaId);
+  if (!found) return { ok: false, error: "Nieprawidłowa zrzutka." };
+  if (found.zrutka.creator_id !== user.id) {
+    return { ok: false, error: "Tylko twórca może zmieniać cel zrzutki." };
+  }
+  if (found.zrutka.status !== "active") {
+    return { ok: false, error: "Ta zrzutka jest już zakończona." };
+  }
+  const { error } = await supabase
+    .from("zrutki")
+    .update({ target_amount: parsedTarget.grosze / 100 })
+    .eq("id", zrutkaId);
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/");
+  return { ok: true };
+}
+
+export async function sendZrutkaMessage(
+  _prev: ActionResult,
+  formData: FormData
+): Promise<ActionResult> {
+  const { supabase, user } = await requireUser();
+  if (isRateLimited(`zrutkachat:${user.id}`, 10, 60_000)) {
+    return { ok: false, error: "Zbyt wiele wiadomości. Spróbuj za chwilę." };
+  }
+  const zrutkaId = Number(formData.get("zrutka_id"));
+  if (!Number.isInteger(zrutkaId) || zrutkaId <= 0) {
+    return { ok: false, error: "Nieprawidłowa zrzutka." };
+  }
+  const text = String(formData.get("text") ?? "").trim();
+  if (text.length > 500) {
+    return { ok: false, error: "Wiadomość: maks. 500 znaków." };
+  }
+  const found = await zrutkaForUser(supabase, user.id, zrutkaId);
+  if (!found) return { ok: false, error: "Nieprawidłowa zrzutka." };
+  if (!found.isMember) {
+    return { ok: false, error: "Nie masz dostępu do tej rozmowy." };
+  }
+  const photo = await uploadChatPhoto(supabase, user.id, formData);
+  if (photo.error) return { ok: false, error: photo.error };
+  if (!text && !photo.path) {
+    return { ok: false, error: "Wpisz wiadomość lub dodaj zdjęcie." };
+  }
+  const imageWidth = chatPhotoSize(formData.get("image_width"));
+  const imageHeight = chatPhotoSize(formData.get("image_height"));
+  const { error } = await supabase.from("zrutka_chat_messages").insert({
+    zrutka_id: zrutkaId,
+    sender_id: user.id,
+    text,
+    image_path: photo.path,
+    image_width: imageWidth,
+    image_height: imageHeight,
+    reply_to_id: replyToIdOf(formData),
+  });
+  if (error) return { ok: false, error: error.message };
+  await supabase
+    .from("zrutka_chat_reads")
+    .upsert(
+      {
+        user_id: user.id,
+        zrutka_id: zrutkaId,
+        last_read_at: new Date().toISOString(),
+      },
+      { onConflict: "user_id,zrutka_id" }
+    );
+  revalidatePath("/");
+  return { ok: true };
+}
+
+export async function editZrutkaMessage(
+  _prev: ActionResult,
+  formData: FormData
+): Promise<ActionResult> {
+  const { supabase, user } = await requireUser();
+  const id = Number(formData.get("id"));
+  const text = String(formData.get("text") ?? "").trim();
+  if (!Number.isInteger(id) || id <= 0) {
+    return { ok: false, error: "Nieprawidłowa wiadomość." };
+  }
+  if (!text || text.length > 500) {
+    return { ok: false, error: "Wiadomość: 1–500 znaków." };
+  }
+  const { error } = await supabase
+    .from("zrutka_chat_messages")
+    .update({ text, edited_at: new Date().toISOString() })
+    .eq("id", id)
+    .eq("sender_id", user.id);
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/");
+  return { ok: true };
+}
+
+export async function deleteZrutkaMessage(
+  formData: FormData
+): Promise<ActionResult> {
+  const { supabase, user } = await requireUser();
+  const id = Number(formData.get("id"));
+  if (!Number.isInteger(id) || id <= 0) {
+    return { ok: false, error: "Nieprawidłowa wiadomość." };
+  }
+  const { error } = await supabase
+    .from("zrutka_chat_messages")
+    .update({ deleted_at: new Date().toISOString() })
+    .eq("id", id)
+    .eq("sender_id", user.id);
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/");
+  return { ok: true };
+}
+
+export async function markZrutkaRead(formData: FormData): Promise<void> {
+  const { supabase, user } = await requireUser();
+  const zrutkaId = Number(formData.get("zrutka_id"));
+  if (!Number.isInteger(zrutkaId) || zrutkaId <= 0) return;
+  await supabase
+    .from("zrutka_chat_reads")
+    .upsert(
+      {
+        user_id: user.id,
+        zrutka_id: zrutkaId,
+        last_read_at: new Date().toISOString(),
+      },
+      { onConflict: "user_id,zrutka_id" }
+    );
 }

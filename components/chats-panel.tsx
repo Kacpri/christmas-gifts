@@ -18,18 +18,22 @@ import {
   deleteChildChatMessage,
   deleteDm,
   deleteMessage,
+  deleteZrutkaMessage,
   editAnonDm,
   editChildChatMessage,
   editDm,
   editMessage,
+  editZrutkaMessage,
   markAnonDmRead,
   markChildChatRead,
   markDmRead,
   markThreadRead,
+  markZrutkaRead,
   sendAnonDm,
   sendChildChatMessage,
   sendDm,
   sendMessage,
+  sendZrutkaMessage,
   type ActionResult,
 } from "@/app/actions";
 import { Avatar } from "@/components/avatar";
@@ -37,6 +41,7 @@ import { BottomSheet } from "@/components/bottom-sheet";
 import {
   DateSeparator,
   MessageBubble,
+  attachReplies,
   dayKey,
   type ChatMessage,
 } from "@/components/message-bubble";
@@ -94,6 +99,16 @@ export type ChildChatThread = {
   unread: number;
 };
 
+export type ZrutkaChatThread = {
+  zrutkaId: number;
+  childName: string;
+  wishText: string;
+  target: number;
+  status: "active" | "closed";
+  messages: ChatMessage[];
+  unread: number;
+};
+
 export type ChildPickerItem = {
   id: number;
   name: string;
@@ -128,6 +143,9 @@ const anonConvOf = (key: string) => Number(key.slice(5));
 const childKey = (conversationId: number) => `child:${conversationId}`;
 const childConvOf = (key: string) => Number(key.slice(6));
 
+const zrutkaKey = (zrutkaId: number) => `zr:${zrutkaId}`;
+const zrutkaOf = (key: string) => Number(key.slice(3));
+
 function applyReactionToMessages(
   list: ChatMessage[],
   messageId: number,
@@ -152,6 +170,7 @@ type DbMessage = {
   image_path: string | null;
   image_width: number | null;
   image_height: number | null;
+  reply_to_id: number | null;
   created_at: string;
   edited_at: string | null;
   deleted_at: string | null;
@@ -164,7 +183,7 @@ type DbRead = {
   last_read_at: string;
 };
 
-type Tag = "z listy" | "tematyczny" | "anonimowy" | "dziecko";
+type Tag = "z listy" | "tematyczny" | "anonimowy" | "dziecko" | "zrzutka";
 
 type ListItem = {
   key: string;
@@ -172,13 +191,14 @@ type ListItem = {
   tag?: Tag;
   last: ChatMessage | null;
   unread: number;
-  kind: "lottery" | "dm" | "anon" | "child";
+  kind: "lottery" | "dm" | "anon" | "child" | "zrutka";
   avatarUrl?: string | null;
   lotteryType?: number;
   drawerId?: string;
   draweeId?: string;
   peerId?: string;
   conversationId?: number;
+  zrutkaId?: number;
   isAnon?: boolean;
 };
 
@@ -188,12 +208,14 @@ const FILTER_TAGS: ("all" | Tag)[] = [
   "tematyczny",
   "anonimowy",
   "dziecko",
+  "zrzutka",
 ];
 
 function tagBgClass(tag: Tag) {
   if (tag === "z listy") return "bg-sage-200";
   if (tag === "tematyczny") return "bg-honey-200";
   if (tag === "anonimowy") return "bg-violet-200";
+  if (tag === "zrzutka") return "bg-cyan-200";
   return "bg-rose-200";
 }
 
@@ -201,6 +223,7 @@ function tagTextClass(tag: Tag) {
   if (tag === "z listy") return "text-list-ink";
   if (tag === "tematyczny") return "text-honey-800";
   if (tag === "anonimowy") return "text-violet-800";
+  if (tag === "zrzutka") return "text-cyan-800";
   return "text-rose-800";
 }
 
@@ -252,6 +275,16 @@ function TagPillIcon({ tag, size = 12 }: { tag: Tag; size?: number }) {
         <path d="M15 12h.01" />
         <path d="M10 16c.5.3 1.2.5 2 .5s1.5-.2 2-.5" />
         <path d="M19 6.3a9 9 0 0 1 1.8 3.9 2 2 0 0 1 0 3.6 9 9 0 0 1-17.6 0 2 2 0 0 1 0-3.6A9 9 0 0 1 12 2c2 0 3.5 1.1 3.5 2.5s-.9 2.5-2 2.5c-.8 0-1.5-.4-1.5-1" />
+      </svg>
+    );
+  }
+  if (tag === "zrzutka") {
+    return (
+      <svg {...common}>
+        <rect x="3" y="8" width="18" height="4" rx="1" />
+        <path d="M12 8v13" />
+        <path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7" />
+        <path d="M7.5 8a2.5 2.5 0 0 1 0-5C9.5 3 12 5 12 8c0-3 2.5-5 4.5-5a2.5 2.5 0 0 1 0 5" />
       </svg>
     );
   }
@@ -322,6 +355,31 @@ function LotteryAvatar({ mystery, tag }: { mystery: boolean; tag: Tag }) {
           <path d="M7.5 8a2.5 2.5 0 0 1 0-5C9.5 3 12 5 12 8c0-3 2.5-5 4.5-5a2.5 2.5 0 0 1 0 5" />
         </svg>
       )}
+    </span>
+  );
+}
+
+function ZrutkaAvatar() {
+  return (
+    <span
+      aria-hidden
+      className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-cyan-200 text-cyan-800"
+    >
+      <svg
+        width="24"
+        height="24"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <rect x="3" y="8" width="18" height="4" rx="1" />
+        <path d="M12 8v13" />
+        <path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7" />
+        <path d="M7.5 8a2.5 2.5 0 0 1 0-5C9.5 3 12 5 12 8c0-3 2.5-5 4.5-5a2.5 2.5 0 0 1 0 5" />
+      </svg>
     </span>
   );
 }
@@ -451,6 +509,7 @@ export function ChatsPanel({
   dmThreads,
   anonThreads,
   childThreads,
+  zrutkaThreads,
   kids,
   openChildRequest,
   onOpenChildHandled,
@@ -466,6 +525,7 @@ export function ChatsPanel({
   dmThreads: DmThread[];
   anonThreads: AnonDmThread[];
   childThreads: ChildChatThread[];
+  zrutkaThreads: ZrutkaChatThread[];
   kids: ChildPickerItem[];
   openChildRequest?: { childId: number } | null;
   onOpenChildHandled?: () => void;
@@ -509,8 +569,21 @@ export function ChatsPanel({
         childThreads.map((t) => [childKey(t.conversationId), t.unread])
       )
   );
+  const [zrutkaMsgs, setZrutkaMsgs] = useState<Record<string, ChatMessage[]>>(
+    () =>
+      Object.fromEntries(
+        zrutkaThreads.map((t) => [zrutkaKey(t.zrutkaId), t.messages])
+      )
+  );
+  const [zrutkaUnread, setZrutkaUnread] = useState<Record<string, number>>(
+    () =>
+      Object.fromEntries(
+        zrutkaThreads.map((t) => [zrutkaKey(t.zrutkaId), t.unread])
+      )
+  );
   const [childNew, setChildNew] = useState<Record<number, ChildInfo>>({});
   const [value, setValue] = useState("");
+  const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [lotteryState, lotterySend, lotteryPending] = useActionState(
     sendMessage,
     empty
@@ -519,6 +592,10 @@ export function ChatsPanel({
   const [anonState, anonSend, anonPending] = useActionState(sendAnonDm, empty);
   const [childState, childSend, childPending] = useActionState(
     sendChildChatMessage,
+    empty
+  );
+  const [zrutkaState, zrutkaSend, zrutkaPending] = useActionState(
+    sendZrutkaMessage,
     empty
   );
   const [tagFilter, setTagFilter] = useState<"all" | Tag>("all");
@@ -584,6 +661,9 @@ export function ChatsPanel({
   );
   const childInfoRef = useRef(childInfo);
   childInfoRef.current = childInfo;
+
+  const zrutkaThreadsRef = useRef(zrutkaThreads);
+  zrutkaThreadsRef.current = zrutkaThreads;
 
   const listItems = useMemo<ListItem[]>(() => {
     const items: ListItem[] = [];
@@ -676,6 +756,27 @@ export function ChatsPanel({
         isAnon: info.isAnon,
       });
     }
+    const zrutkaIds = new Set(zrutkaThreads.map((t) => t.zrutkaId));
+    if (selectedKey?.startsWith("zr:")) {
+      const zid = zrutkaOf(selectedKey);
+      if (Number.isInteger(zid) && zid > 0) zrutkaIds.add(zid);
+    }
+    for (const zid of zrutkaIds) {
+      const t = zrutkaThreads.find((x) => x.zrutkaId === zid);
+      if (!t) continue;
+      const key = zrutkaKey(zid);
+      const msgs = zrutkaMsgs[key] ?? [];
+      const last = msgs.length ? msgs[msgs.length - 1] : null;
+      items.push({
+        key,
+        name: t.wishText ? `${t.childName}: ${t.wishText}` : t.childName,
+        tag: "zrzutka",
+        last,
+        unread: zrutkaUnread[key] ?? 0,
+        kind: "zrutka",
+        zrutkaId: zid,
+      });
+    }
     return items.sort((a, b) => {
       const la = a.last?.createdAt ?? "";
       const lb = b.last?.createdAt ?? "";
@@ -688,16 +789,19 @@ export function ChatsPanel({
     dmThreads,
     anonThreads,
     childThreads,
+    zrutkaThreads,
     childNew,
     selectedKey,
     lotteryMsgs,
     dmMsgs,
     anonMsgs,
     childMsgs,
+    zrutkaMsgs,
     lotteryUnread,
     dmUnread,
     anonUnread,
     childUnread,
+    zrutkaUnread,
     nameById,
     anonNewPeers,
   ]);
@@ -882,6 +986,23 @@ export function ChatsPanel({
         messages: childMsgs[childKey(cid)] ?? [],
       };
     }
+    if (selectedKey.startsWith("zr:")) {
+      const zid = zrutkaOf(selectedKey);
+      const t = zrutkaThreads.find((x) => x.zrutkaId === zid);
+      return {
+        kind: "zrutka" as const,
+        key: selectedKey,
+        name: t
+          ? t.wishText
+            ? `${t.childName}: ${t.wishText}`
+            : t.childName
+          : "Zrzutka",
+        tag: "zrzutka" as Tag,
+        zrutkaId: zid,
+        status: t?.status ?? "active",
+        messages: zrutkaMsgs[zrutkaKey(zid)] ?? [],
+      };
+    }
     const t = threads.find((x) => ltKey(x) === selectedKey);
     if (!t) return null;
     return {
@@ -904,6 +1025,8 @@ export function ChatsPanel({
     childMsgs,
     childThreads,
     childNew,
+    zrutkaThreads,
+    zrutkaMsgs,
     lotteryMsgs,
     nameById,
   ]);
@@ -947,29 +1070,42 @@ export function ChatsPanel({
               image_path: string | null;
               image_width: number | null;
               image_height: number | null;
+              reply_to_id: number | null;
               created_at: string;
             };
             const key = `lt:${m.lottery_type}-${m.drawer_id}-${m.drawee_id}`;
+            const knowOther = m.drawer_id === me;
             setLotteryMsgs((prev) => {
               const list = prev[key];
               if (!list || list.some((x) => x.id === m.id)) return prev;
               return {
                 ...prev,
-                [key]: [
-                  ...list,
-                  {
-                    id: m.id,
-                    senderId: m.sender_id,
-                    text: m.text,
-                    createdAt: m.created_at,
-                    editedAt: null,
-                    deleted: false,
-                    imageUrl: m.image_path ? chatPhotoUrl(m.image_path) : null,
-                    imageWidth: m.image_width,
-                    imageHeight: m.image_height,
-                    reactions: [],
-                  },
-                ],
+                [key]: attachReplies(
+                  [
+                    ...list,
+                    {
+                      id: m.id,
+                      senderId: m.sender_id,
+                      text: m.text,
+                      createdAt: m.created_at,
+                      editedAt: null,
+                      deleted: false,
+                      imageUrl: m.image_path
+                        ? chatPhotoUrl(m.image_path)
+                        : null,
+                      imageWidth: m.image_width,
+                      imageHeight: m.image_height,
+                      reactions: [],
+                      replyToId: m.reply_to_id ?? null,
+                      replyTo: null,
+                    },
+                  ],
+                  me,
+                  (id) =>
+                    knowOther
+                      ? (nameByIdRef.current.get(id) ?? "Anonim")
+                      : "Anonim"
+                ),
               };
             });
             if (m.sender_id === me) return;
@@ -1137,6 +1273,7 @@ export function ChatsPanel({
               image_path: string | null;
               image_width: number | null;
               image_height: number | null;
+              reply_to_id: number | null;
               created_at: string;
             };
             const peer = m.sender_id === me ? m.recipient_id : m.sender_id;
@@ -1146,21 +1283,29 @@ export function ChatsPanel({
               if (list.some((x) => x.id === m.id)) return prev;
               return {
                 ...prev,
-                [peer]: [
-                  ...list,
-                  {
-                    id: m.id,
-                    senderId: m.sender_id,
-                    text: m.text,
-                    createdAt: m.created_at,
-                    editedAt: null,
-                    deleted: false,
-                    imageUrl: m.image_path ? chatPhotoUrl(m.image_path) : null,
-                    imageWidth: m.image_width,
-                    imageHeight: m.image_height,
-                    reactions: [],
-                  },
-                ],
+                [peer]: attachReplies(
+                  [
+                    ...list,
+                    {
+                      id: m.id,
+                      senderId: m.sender_id,
+                      text: m.text,
+                      createdAt: m.created_at,
+                      editedAt: null,
+                      deleted: false,
+                      imageUrl: m.image_path
+                        ? chatPhotoUrl(m.image_path)
+                        : null,
+                      imageWidth: m.image_width,
+                      imageHeight: m.image_height,
+                      reactions: [],
+                      replyToId: m.reply_to_id ?? null,
+                      replyTo: null,
+                    },
+                  ],
+                  me,
+                  (id) => nameByIdRef.current.get(id) ?? "Anonim"
+                ),
               };
             });
             if (m.sender_id === me) return;
@@ -1282,6 +1427,7 @@ export function ChatsPanel({
               conversation_id: number;
               sender_id: string;
               text: string;
+              reply_to_id: number | null;
               created_at: string;
             };
             const key = anonKey(m.conversation_id);
@@ -1291,21 +1437,27 @@ export function ChatsPanel({
               if (list.some((x) => x.id === m.id)) return prev;
               return {
                 ...prev,
-                [key]: [
-                  ...list,
-                  {
-                    id: m.id,
-                    senderId: isMine ? me : "anon",
-                    text: m.text,
-                    createdAt: m.created_at,
-                    editedAt: null,
-                    deleted: false,
-                    imageUrl: null,
-                    imageWidth: null,
-                    imageHeight: null,
-                    reactions: [],
-                  },
-                ],
+                [key]: attachReplies(
+                  [
+                    ...list,
+                    {
+                      id: m.id,
+                      senderId: isMine ? me : "anon",
+                      text: m.text,
+                      createdAt: m.created_at,
+                      editedAt: null,
+                      deleted: false,
+                      imageUrl: null,
+                      imageWidth: null,
+                      imageHeight: null,
+                      reactions: [],
+                      replyToId: m.reply_to_id ?? null,
+                      replyTo: null,
+                    },
+                  ],
+                  me,
+                  () => "Anonim"
+                ),
               };
             });
             if (isMine) return;
@@ -1459,6 +1611,7 @@ export function ChatsPanel({
               image_path: string | null;
               image_width: number | null;
               image_height: number | null;
+              reply_to_id: number | null;
               created_at: string;
             };
             const key = childKey(m.conversation_id);
@@ -1484,22 +1637,33 @@ export function ChatsPanel({
               if (list.some((x) => x.id === m.id)) return prev;
               return {
                 ...prev,
-                [key]: [
-                  ...list,
-                  {
-                    id: m.id,
-                    senderId,
-                    senderName,
-                    text: m.text,
-                    createdAt: m.created_at,
-                    editedAt: null,
-                    deleted: false,
-                    imageUrl: m.image_path ? chatPhotoUrl(m.image_path) : null,
-                    imageWidth: m.image_width,
-                    imageHeight: m.image_height,
-                    reactions: [],
-                  },
-                ],
+                [key]: attachReplies(
+                  [
+                    ...list,
+                    {
+                      id: m.id,
+                      senderId,
+                      senderName,
+                      text: m.text,
+                      createdAt: m.created_at,
+                      editedAt: null,
+                      deleted: false,
+                      imageUrl: m.image_path
+                        ? chatPhotoUrl(m.image_path)
+                        : null,
+                      imageWidth: m.image_width,
+                      imageHeight: m.image_height,
+                      reactions: [],
+                      replyToId: m.reply_to_id ?? null,
+                      replyTo: null,
+                    },
+                  ],
+                  me,
+                  (id) =>
+                    info?.senderNames[id] ??
+                    nameByIdRef.current.get(id) ??
+                    "Anonim"
+                ),
               };
             });
             if (isMine) return;
@@ -1632,6 +1796,212 @@ export function ChatsPanel({
   }, [me]);
 
   useEffect(() => {
+    const supabase = createClient();
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    let cancelled = false;
+
+    (async () => {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (cancelled) return;
+      if (!session) return;
+      await supabase.auth.setSession({
+        access_token: session.access_token,
+        refresh_token: session.refresh_token,
+      });
+      if (cancelled) return;
+      channel = supabase
+        .channel("zrutka-chat-messages")
+        .on(
+          "postgres_changes",
+          {
+            event: "INSERT",
+            schema: "public",
+            table: "zrutka_chat_messages",
+          },
+          (payload) => {
+            const m = payload.new as {
+              id: number;
+              zrutka_id: number;
+              sender_id: string;
+              text: string;
+              image_path: string | null;
+              image_width: number | null;
+              image_height: number | null;
+              reply_to_id: number | null;
+              created_at: string;
+            };
+            const key = zrutkaKey(m.zrutka_id);
+            const isMine = m.sender_id === me;
+            setZrutkaMsgs((prev) => {
+              const list = prev[key] ?? [];
+              if (list.some((x) => x.id === m.id)) return prev;
+              return {
+                ...prev,
+                [key]: attachReplies(
+                  [
+                    ...list,
+                    {
+                      id: m.id,
+                      senderId: m.sender_id,
+                      senderName: nameByIdRef.current.get(m.sender_id) ?? "??",
+                      text: m.text,
+                      createdAt: m.created_at,
+                      editedAt: null,
+                      deleted: false,
+                      imageUrl: m.image_path
+                        ? chatPhotoUrl(m.image_path)
+                        : null,
+                      imageWidth: m.image_width,
+                      imageHeight: m.image_height,
+                      reactions: [],
+                      replyToId: m.reply_to_id ?? null,
+                      replyTo: null,
+                    },
+                  ],
+                  me,
+                  (id) => nameByIdRef.current.get(id) ?? "Anonim"
+                ),
+              };
+            });
+            if (isMine) return;
+            if (key === selectedRef.current && !collapsedRef.current) {
+              setZrutkaUnread((prev) => ({ ...prev, [key]: 0 }));
+              const fd = new FormData();
+              fd.set("zrutka_id", String(m.zrutka_id));
+              markZrutkaRead(fd);
+            } else {
+              setZrutkaUnread((prev) => ({
+                ...prev,
+                [key]: (prev[key] ?? 0) + 1,
+              }));
+              const t = zrutkaThreadsRef.current.find(
+                (x) => x.zrutkaId === m.zrutka_id
+              );
+              notify(
+                "Nowa wiadomość",
+                t ? `Zrzutka: ${t.childName}` : "Nowa wiadomość"
+              );
+            }
+          }
+        )
+        .on(
+          "postgres_changes",
+          {
+            event: "UPDATE",
+            schema: "public",
+            table: "zrutka_chat_messages",
+          },
+          (payload) => {
+            const m = payload.new as {
+              id: number;
+              text: string;
+              edited_at: string | null;
+              deleted_at: string | null;
+            };
+            setZrutkaMsgs((prev) => {
+              let changed = false;
+              const next: Record<string, ChatMessage[]> = {};
+              for (const [key, list] of Object.entries(prev)) {
+                if (list.some((x) => x.id === m.id)) {
+                  next[key] = list.map((x) =>
+                    x.id === m.id
+                      ? {
+                          ...x,
+                          text: m.text,
+                          editedAt: m.edited_at,
+                          deleted: m.deleted_at != null,
+                        }
+                      : x
+                  );
+                  changed = true;
+                } else {
+                  next[key] = list;
+                }
+              }
+              return changed ? next : prev;
+            });
+          }
+        )
+        .on(
+          "postgres_changes",
+          {
+            event: "INSERT",
+            schema: "public",
+            table: "zrutka_chat_message_reactions",
+          },
+          (payload) => {
+            const r = payload.new as {
+              message_id: number;
+              user_id: string;
+              emoji: string;
+            };
+            setZrutkaMsgs((prev) => {
+              let changed = false;
+              const next: Record<string, ChatMessage[]> = {};
+              for (const [key, list] of Object.entries(prev)) {
+                if (list.some((x) => x.id === r.message_id)) {
+                  next[key] = applyReactionToMessages(
+                    list,
+                    r.message_id,
+                    r.emoji,
+                    r.user_id,
+                    true
+                  );
+                  changed = true;
+                } else {
+                  next[key] = list;
+                }
+              }
+              return changed ? next : prev;
+            });
+          }
+        )
+        .on(
+          "postgres_changes",
+          {
+            event: "DELETE",
+            schema: "public",
+            table: "zrutka_chat_message_reactions",
+          },
+          (payload) => {
+            const r = payload.old as {
+              message_id: number;
+              user_id: string;
+              emoji: string;
+            };
+            setZrutkaMsgs((prev) => {
+              let changed = false;
+              const next: Record<string, ChatMessage[]> = {};
+              for (const [key, list] of Object.entries(prev)) {
+                if (list.some((x) => x.id === r.message_id)) {
+                  next[key] = applyReactionToMessages(
+                    list,
+                    r.message_id,
+                    r.emoji,
+                    r.user_id,
+                    false
+                  );
+                  changed = true;
+                } else {
+                  next[key] = list;
+                }
+              }
+              return changed ? next : prev;
+            });
+          }
+        )
+        .subscribe();
+    })();
+
+    return () => {
+      cancelled = true;
+      if (channel) supabase.removeChannel(channel);
+    };
+  }, [me]);
+
+  useEffect(() => {
     if (!lotteryState.ok && lotteryState.error) {
       setValue((v) => v || lastSentRef.current);
     }
@@ -1655,6 +2025,12 @@ export function ChatsPanel({
     }
   }, [childState]);
 
+  useEffect(() => {
+    if (!zrutkaState.ok && zrutkaState.error) {
+      setValue((v) => v || lastSentRef.current);
+    }
+  }, [zrutkaState]);
+
   const photoClearRef = useRef(photo.clear);
   photoClearRef.current = photo.clear;
 
@@ -1669,6 +2045,10 @@ export function ChatsPanel({
   useEffect(() => {
     if (childState.ok) photoClearRef.current();
   }, [childState]);
+
+  useEffect(() => {
+    if (zrutkaState.ok) photoClearRef.current();
+  }, [zrutkaState]);
 
   useEffect(() => {
     setLotteryMsgs((prev) => {
@@ -1711,6 +2091,26 @@ export function ChatsPanel({
   }, [childThreads]);
 
   useEffect(() => {
+    setZrutkaMsgs((prev) => {
+      let changed = false;
+      const next: Record<string, ChatMessage[]> = {};
+      for (const t of zrutkaThreads) {
+        const key = zrutkaKey(t.zrutkaId);
+        const existing = prev[key] ?? [];
+        const existingIds = new Set(existing.map((m) => m.id));
+        const missing = t.messages.filter((m) => !existingIds.has(m.id));
+        if (missing.length > 0) {
+          next[key] = [...existing, ...missing].sort((a, b) => a.id - b.id);
+          changed = true;
+        } else {
+          next[key] = existing;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [zrutkaThreads]);
+
+  useEffect(() => {
     let cancelled = false;
     (async () => {
       const supabase = createClient();
@@ -1718,7 +2118,7 @@ export function ChatsPanel({
         supabase
           .from("messages")
           .select(
-            "id, lottery_type, drawer_id, drawee_id, sender_id, text, image_path, image_width, image_height, created_at, edited_at, deleted_at"
+            "id, lottery_type, drawer_id, drawee_id, sender_id, text, image_path, image_width, image_height, reply_to_id, created_at, edited_at, deleted_at"
           )
           .or(`drawer_id.eq.${me},drawee_id.eq.${me}`)
           .order("created_at"),
@@ -1753,6 +2153,8 @@ export function ChatsPanel({
               imageWidth: m.image_width,
               imageHeight: m.image_height,
               reactions: cur?.reactions ?? [],
+              replyToId: m.reply_to_id ?? null,
+              replyTo: null,
             };
             if (
               !cur ||
@@ -1765,7 +2167,15 @@ export function ChatsPanel({
               changed = true;
             }
           }
-          next[key] = [...byId.values()].sort((a, b) => a.id - b.id);
+          const knowOther = t.drawerId === me;
+          next[key] = attachReplies(
+            [...byId.values()].sort((a, b) => a.id - b.id),
+            me,
+            (id) =>
+              knowOther
+                ? (nameByIdRef.current.get(id) ?? "Anonim")
+                : "Anonim"
+          );
         }
         return changed ? next : prev;
       });
@@ -1823,6 +2233,12 @@ export function ChatsPanel({
       const fd = new FormData();
       fd.set("conversation_id", String(cid));
       markChildChatRead(fd);
+    } else if (key.startsWith("zr:")) {
+      const zid = zrutkaOf(key);
+      setZrutkaUnread((prev) => ({ ...prev, [key]: 0 }));
+      const fd = new FormData();
+      fd.set("zrutka_id", String(zid));
+      markZrutkaRead(fd);
     } else {
       const t = threadsRef.current.find((x) => ltKey(x) === key);
       if (!t) return;
@@ -1860,6 +2276,7 @@ export function ChatsPanel({
 
   useEffect(() => {
     setVisibleCount(30);
+    setReplyTo(null);
   }, [selectedKey]);
 
   function loadOlder() {
@@ -1884,9 +2301,17 @@ export function ChatsPanel({
       Object.values(lotteryUnread).reduce((a, b) => a + b, 0) +
       Object.values(dmUnread).reduce((a, b) => a + b, 0) +
       Object.values(anonUnread).reduce((a, b) => a + b, 0) +
-      Object.values(childUnread).reduce((a, b) => a + b, 0);
+      Object.values(childUnread).reduce((a, b) => a + b, 0) +
+      Object.values(zrutkaUnread).reduce((a, b) => a + b, 0);
     onUnreadChange?.(total);
-  }, [lotteryUnread, dmUnread, anonUnread, childUnread, onUnreadChange]);
+  }, [
+    lotteryUnread,
+    dmUnread,
+    anonUnread,
+    childUnread,
+    zrutkaUnread,
+    onUnreadChange,
+  ]);
 
   function openLottery(t: Thread) {
     const key = ltKey(t);
@@ -1924,6 +2349,15 @@ export function ChatsPanel({
     const fd = new FormData();
     fd.set("conversation_id", String(conversationId));
     markChildChatRead(fd);
+  }
+
+  function openZrutka(zrutkaId: number) {
+    const key = zrutkaKey(zrutkaId);
+    setSelectedKey(key);
+    setZrutkaUnread((prev) => ({ ...prev, [key]: 0 }));
+    const fd = new FormData();
+    fd.set("zrutka_id", String(zrutkaId));
+    markZrutkaRead(fd);
   }
 
   async function openChildChat(childId: number) {
@@ -2218,6 +2652,49 @@ export function ChatsPanel({
       });
   }
 
+  function toggleZrutkaReaction(
+    zrutkaId: number,
+    messageId: number,
+    emoji: string
+  ) {
+    const key = zrutkaKey(zrutkaId);
+    const cur = (zrutkaMsgs[key] ?? []).find((m) => m.id === messageId);
+    const add = !cur?.reactions.some(
+      (r) => r.emoji === emoji && r.users.includes(me)
+    );
+    setZrutkaMsgs((prev) => ({
+      ...prev,
+      [key]: applyReactionToMessages(
+        prev[key] ?? [],
+        messageId,
+        emoji,
+        me,
+        add
+      ),
+    }));
+    createClient()
+      .rpc("toggle_message_reaction", {
+        p_kind: 6,
+        p_message_id: messageId,
+        p_emoji: emoji,
+      })
+      .then(({ error }) => {
+        if (error) {
+          console.error("toggle_message_reaction (zrutka):", error.message);
+          setZrutkaMsgs((prev) => ({
+            ...prev,
+            [key]: applyReactionToMessages(
+              prev[key] ?? [],
+              messageId,
+              emoji,
+              me,
+              !add
+            ),
+          }));
+        }
+      });
+  }
+
   // stabilny callback dla memo(MessageBubble) — zawsze woła wersję z
   // bieżącego renderu (latest ref)
   const toggleReactionRef = useRef<(messageId: number, emoji: string) => void>(
@@ -2232,6 +2709,8 @@ export function ChatsPanel({
       toggleChildChatReaction(sel.conversationId, messageId, emoji);
     } else if (sel.kind === "dm") {
       toggleDmReaction(sel.peerId, messageId, emoji);
+    } else if (sel.kind === "zrutka") {
+      toggleZrutkaReaction(sel.zrutkaId, messageId, emoji);
     } else {
       toggleLotteryReaction(sel.key, messageId, emoji);
     }
@@ -2242,6 +2721,32 @@ export function ChatsPanel({
     },
     []
   );
+
+  const handleReply = useCallback((m: ChatMessage) => {
+    setReplyTo(m);
+  }, []);
+  const handleQuoteClick = useCallback((id: number) => {
+    const el = boxRef.current;
+    if (!el) return;
+    const target = el.querySelector(`[data-msg-id="${id}"]`);
+    if (target) target.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, []);
+
+  function quoteName(m: ChatMessage): string {
+    if (m.senderId === me) return "Ty";
+    if (m.senderName) return m.senderName;
+    const sel = selectedItem;
+    if (!sel) return "Anonim";
+    if (sel.kind === "lottery") {
+      return sel.drawerId === me
+        ? (nameById.get(m.senderId) ?? "Anonim")
+        : "Anonim";
+    }
+    if (sel.kind === "dm" || sel.kind === "zrutka") {
+      return nameById.get(m.senderId) ?? "Anonim";
+    }
+    return "Anonim";
+  }
 
   if (lateJoiner) {
     return (
@@ -2255,7 +2760,8 @@ export function ChatsPanel({
     !lotteryDone &&
     dmThreads.length === 0 &&
     anonThreads.length === 0 &&
-    childThreads.length === 0
+    childThreads.length === 0 &&
+    zrutkaThreads.length === 0
   ) {
     return (
       <p className="mt-1 text-sm text-muted">
@@ -2269,13 +2775,18 @@ export function ChatsPanel({
   const isDm = selectedItem?.kind === "dm";
   const isAnon = selectedItem?.kind === "anon";
   const isChild = selectedItem?.kind === "child";
+  const isZrutka = selectedItem?.kind === "zrutka";
+  const zrutkaClosed =
+    isZrutka && selectedItem.status === "closed";
   const pending = isAnon
     ? anonPending
     : isChild
       ? childPending
       : isDm
         ? dmPending
-        : lotteryPending;
+        : isZrutka
+          ? zrutkaPending
+          : lotteryPending;
   const visibleListItems = isDesktop || listExpanded
     ? filteredItems
     : filteredItems.slice(0, 5);
@@ -2286,9 +2797,11 @@ export function ChatsPanel({
         ? childState.error
         : !dmState.ok && dmState.error
           ? dmState.error
-          : !lotteryState.ok && lotteryState.error
-            ? lotteryState.error
-            : null;
+          : !zrutkaState.ok && zrutkaState.error
+            ? zrutkaState.error
+            : !lotteryState.ok && lotteryState.error
+              ? lotteryState.error
+              : null;
 
   return (
     <div className="flex flex-col gap-3">
@@ -2374,9 +2887,11 @@ export function ChatsPanel({
                       ? openAnon(item.conversationId!)
                       : item.kind === "child"
                         ? openChild(item.conversationId!)
-                        : openLottery(
-                            threads.find((x) => ltKey(x) === item.key)!
-                          )
+                        : item.kind === "zrutka"
+                          ? openZrutka(item.zrutkaId!)
+                          : openLottery(
+                              threads.find((x) => ltKey(x) === item.key)!
+                            )
                 }
                 aria-current={selectedKey === item.key}
                 className={`flex w-full shrink-0 items-center gap-2.5 rounded-[14px] border p-3 px-3.5 text-left transition-colors ${
@@ -2385,9 +2900,11 @@ export function ChatsPanel({
                     : "border-[#dfe9e2] bg-surface hover:bg-sage-50 dark:border-line"
                 }`}
               >
-                {item.kind === "dm" ||
-                item.kind === "anon" ||
-                item.kind === "child" ? (
+                {item.kind === "zrutka" ? (
+                  <ZrutkaAvatar />
+                ) : item.kind === "dm" ||
+                  item.kind === "anon" ||
+                  item.kind === "child" ? (
                   <Avatar
                     name={item.name}
                     src={item.avatarUrl ?? null}
@@ -2567,6 +3084,13 @@ export function ChatsPanel({
                         : `Piszesz z ${selectedItem.name}.`}
                   </p>
                 )}
+                {selectedItem.kind === "zrutka" && (
+                  <p className="text-sm text-[var(--chat-header-sub)]">
+                    {selectedItem.status === "closed"
+                      ? "Zrzutka została zakończona — czat tylko do odczytu."
+                      : "Czat uczestników zrzutki."}
+                  </p>
+                )}
               </div>
               <div className="relative min-h-0 flex-1">
                 <div
@@ -2598,6 +3122,7 @@ export function ChatsPanel({
                         <DateSeparator createdAt={m.createdAt} />
                       )}
                       <div
+                        data-msg-id={m.id}
                         className={`flex ${
                           m.senderId === me ? "justify-end" : "justify-start"
                         } ${
@@ -2613,6 +3138,8 @@ export function ChatsPanel({
                           isOwn={m.senderId === me}
                           meId={me}
                           onToggleReaction={handleToggleReaction}
+                          onReply={handleReply}
+                          onQuoteClick={handleQuoteClick}
                           editAction={
                             isAnon
                               ? editAnonDm
@@ -2620,7 +3147,9 @@ export function ChatsPanel({
                                 ? editChildChatMessage
                                 : isDm
                                   ? editDm
-                                  : editMessage
+                                  : isZrutka
+                                    ? editZrutkaMessage
+                                    : editMessage
                           }
                           deleteAction={
                             isAnon
@@ -2629,7 +3158,9 @@ export function ChatsPanel({
                                 ? deleteChildChatMessage
                                 : isDm
                                   ? deleteDm
-                                  : deleteMessage
+                                  : isZrutka
+                                    ? deleteZrutkaMessage
+                                    : deleteMessage
                           }
                         />
                       </div>
@@ -2648,6 +3179,11 @@ export function ChatsPanel({
                   }
                 />
               </div>
+                {zrutkaClosed ? (
+                  <p className="rounded-[14px] border border-line bg-mist px-4 py-3 text-center text-sm text-muted">
+                    Zrzutka została zakończona. Czat jest tylko do odczytu.
+                  </p>
+                ) : (
                 <form
                   action={
                     isAnon
@@ -2656,7 +3192,9 @@ export function ChatsPanel({
                         ? childSend
                         : isDm
                           ? dmSend
-                          : lotterySend
+                          : isZrutka
+                            ? zrutkaSend
+                            : lotterySend
                   }
                   onSubmit={(e) => {
                     lastSentRef.current = value;
@@ -2669,11 +3207,39 @@ export function ChatsPanel({
                         fd.set("image_width", String(photo.dims.width));
                         fd.set("image_height", String(photo.dims.height));
                       }
-                      (isChild ? childSend : isDm ? dmSend : lotterySend)(fd);
+                      (isChild
+                        ? childSend
+                        : isDm
+                          ? dmSend
+                          : isZrutka
+                            ? zrutkaSend
+                            : lotterySend)(fd);
                     }
                   }}
                   className="flex flex-col gap-2"
                 >
+                {replyTo && (
+                  <div className="flex items-center gap-2 rounded-xl border border-input-line bg-mist px-3 py-2">
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-xs font-semibold text-ink">
+                        {quoteName(replyTo)}
+                      </span>
+                      <span className="block truncate text-xs text-muted">
+                        {replyTo.deleted
+                          ? "Wiadomość usunięta"
+                          : replyTo.text || "Zdjęcie"}
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setReplyTo(null)}
+                      aria-label="Anuluj odpowiedź"
+                      className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-muted hover:bg-surface"
+                    >
+                      ×
+                    </button>
+                  </div>
+                )}
                 {!isAnon && photo.previewUrl && (
                   <span className="relative inline-block">
                     <img
@@ -2713,6 +3279,12 @@ export function ChatsPanel({
                     name="recipient_id"
                     value={selectedItem.peerId}
                   />
+                ) : isZrutka ? (
+                  <input
+                    type="hidden"
+                    name="zrutka_id"
+                    value={selectedItem.zrutkaId}
+                  />
                 ) : (
                   <>
                     <input
@@ -2732,6 +3304,11 @@ export function ChatsPanel({
                     />
                   </>
                 )}
+                <input
+                  type="hidden"
+                  name="reply_to_id"
+                  value={replyTo?.id ?? ""}
+                />
                 {!isAnon && (
                   <input
                     ref={photo.inputRef}
@@ -2770,6 +3347,7 @@ export function ChatsPanel({
                 </button>
                 </div>
               </form>
+                )}
             </>
           ) : (
             <div className="my-4 grid min-h-0 flex-1 place-items-center rounded-[14px] bg-mist md:my-0">

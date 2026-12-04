@@ -34,15 +34,19 @@ import {
   addChildParent,
   addChildWish,
   cancelChildWishReservation,
+  closeZrutka,
+  createZrutka,
   deleteChild,
   editChild,
   editChildWish,
   fetchChildWishImage,
+  joinZrutka,
   markChildWishPurchased,
   removeChildParent,
   removeChildWish,
   reserveChildWish,
   unmarkChildWishPurchased,
+  updateZrutkaShare,
   type ActionResult,
 } from "@/app/actions";
 import { Avatar } from "@/components/avatar";
@@ -55,7 +59,8 @@ import { LinkPasteField } from "@/components/link-paste-field";
 import { Presence } from "@/components/presence";
 import { Select } from "@/components/select";
 import { createClient } from "@/lib/supabase/client";
-import { formatPrice } from "@/lib/format";
+import { formatPrice, plural } from "@/lib/format";
+import { parsePrice } from "@/lib/budget";
 import { useMediaQuery } from "@/lib/use-media-query";
 
 export type ChildReservation = {
@@ -65,6 +70,17 @@ export type ChildReservation = {
   reserverName: string | null;
 };
 
+export type ChildWishZrutka = {
+  id: number;
+  target: number;
+  collected: number;
+  memberCount: number;
+  isMine: boolean;
+  myShare: number | null;
+  isCreator: boolean;
+  members: { id: string; name: string; share: number }[];
+};
+
 export type ChildWish = {
   id: number;
   text: string;
@@ -72,6 +88,7 @@ export type ChildWish = {
   price: number | null;
   imageUrl: string | null;
   reservation: ChildReservation | null;
+  zrutka: ChildWishZrutka | null;
 };
 
 export type ChildItem = {
@@ -1275,11 +1292,13 @@ function WishCard({
 }) {
   const purchased = wish.reservation?.state === "purchased";
   const r = wish.reservation;
+  const z = wish.zrutka;
   const hasImage = wish.imageUrl != null;
   const showPill = r != null && !r.isMine;
-  const showControls = !isParent && !(r && !r.isMine);
+  const showControls = !isParent && !(r && !r.isMine) && z == null;
+  const showZrutka = z != null || !isParent;
   const showLeft = wish.price != null || wish.link != null;
-  const hasActionRow = showLeft || showPill || showControls;
+  const hasActionRow = showLeft || showPill || showControls || showZrutka;
   return (
     <li
       ref={liRef}
@@ -1373,7 +1392,7 @@ function WishCard({
               )}
             </div>
           )}
-          {(showPill || showControls) && (
+          {(showPill || showControls || showZrutka) && (
             <div className="col-span-2 flex flex-wrap items-center justify-end gap-2 md:col-auto md:ml-auto">
               {showPill && <ReservationPill reservation={r} />}
               {showControls && (
@@ -1383,6 +1402,7 @@ function WishCard({
                   onOpenChat={onOpenChat}
                 />
               )}
+              {showZrutka && <ZrutkaControls wish={wish} isParent={isParent} />}
             </div>
           )}
         </div>
@@ -1697,6 +1717,386 @@ function ReservationPill({ reservation }: { reservation: ChildReservation }) {
       {reservation.state === "purchased" ? <CheckIcon /> : <LockIcon />}
       {reservation.state === "purchased" ? "Kupiony" : "Zarezerwowany"}
       {reservation.reserverName ? ` przez ${reservation.reserverName}` : ""}
+    </span>
+  );
+}
+
+function ZrutkaProgress({ z }: { z: ChildWishZrutka }) {
+  const pct =
+    z.target > 0 ? Math.min(100, Math.round((z.collected / z.target) * 100)) : 0;
+  return (
+    <span className="flex min-w-0 flex-col gap-1">
+      <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px]">
+        <span className="font-semibold tabular-nums text-ink">
+          {formatPrice(z.collected)} z {formatPrice(z.target)}
+        </span>
+        <span className="text-muted">
+          · {z.memberCount}{" "}
+          {plural(z.memberCount, ["uczestnik", "uczestnicy", "uczestników"])}
+        </span>
+        {z.collected >= z.target && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-sage-200 px-2 py-0.5 text-xs font-bold text-list-ink">
+            <CheckIcon />
+            Cel osiągnięty
+          </span>
+        )}
+      </span>
+      <span className="block h-1.5 w-full max-w-[220px] overflow-hidden rounded-full bg-line">
+        <span
+          className="block h-full rounded-full bg-accent"
+          style={{ width: `${pct}%` }}
+        />
+      </span>
+      {z.members.length > 0 && (
+        <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted">
+          {z.members.map((m) => (
+            <span key={m.id} className="whitespace-nowrap">
+              {m.name}: {formatPrice(m.share)}
+            </span>
+          ))}
+        </span>
+      )}
+    </span>
+  );
+}
+
+function CreateZrutkaForm({
+  wish,
+  onDone,
+}: {
+  wish: ChildWish;
+  onDone: () => void;
+}) {
+  const [state, send, pending] = useActionState(createZrutka, empty);
+  const [target, setTarget] = useState(
+    wish.price != null ? String(wish.price).replace(".", ",") : ""
+  );
+  const [share, setShare] = useState("");
+
+  useEffect(() => {
+    if (state.ok) onDone();
+  }, [state, onDone]);
+
+  const targetParsed = parsePrice(target);
+  const shareParsed = parsePrice(share);
+  const targetOk =
+    target.trim() === ""
+      ? wish.price != null
+      : targetParsed.kind === "value" && targetParsed.grosze > 0;
+  const shareOk = shareParsed.kind === "value" && shareParsed.grosze > 0;
+
+  return (
+    <form action={send} className="flex flex-col gap-3">
+      <input type="hidden" name="wish_id" value={wish.id} />
+      <div className="flex flex-col gap-1.5">
+        <label
+          htmlFor="zrutka-create-target"
+          className="text-[13px] font-medium text-faint"
+        >
+          Cel (zł)
+        </label>
+        <input
+          id="zrutka-create-target"
+          name="target"
+          value={target}
+          onChange={(e) => setTarget(e.target.value)}
+          type="text"
+          inputMode="decimal"
+          placeholder={formatPrice(wish.price) ?? "np. 100"}
+          autoComplete="off"
+          className="rounded-xl border border-input-line bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-placeholder"
+        />
+        {wish.price != null && (
+          <p className="text-xs text-faint">
+            Pozostaw puste, aby użyć ceny życzenia.
+          </p>
+        )}
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <label
+          htmlFor="zrutka-create-share"
+          className="text-[13px] font-medium text-faint"
+        >
+          Twój udział (zł)
+        </label>
+        <input
+          id="zrutka-create-share"
+          name="share"
+          value={share}
+          onChange={(e) => setShare(e.target.value)}
+          type="text"
+          inputMode="decimal"
+          required
+          placeholder="np. 25"
+          autoComplete="off"
+          className="rounded-xl border border-input-line bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-placeholder"
+        />
+      </div>
+      {!state.ok && state.error && (
+        <p className="text-sm text-red-600">{state.error}</p>
+      )}
+      <button
+        type="submit"
+        disabled={pending || !targetOk || !shareOk}
+        className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white hover:bg-accent/90 disabled:bg-sage-150 disabled:text-accent-deep"
+      >
+        {pending ? <SpinnerIcon /> : <CheckIcon />}
+        {pending ? "Tworzenie…" : "Utwórz zrzutkę"}
+      </button>
+    </form>
+  );
+}
+
+function JoinZrutkaForm({
+  wish,
+  onDone,
+}: {
+  wish: ChildWish;
+  onDone: () => void;
+}) {
+  const z = wish.zrutka;
+  const [state, send, pending] = useActionState(joinZrutka, empty);
+  const [share, setShare] = useState("");
+
+  useEffect(() => {
+    if (state.ok) onDone();
+  }, [state, onDone]);
+
+  const shareParsed = parsePrice(share);
+  const shareOk = shareParsed.kind === "value" && shareParsed.grosze > 0;
+
+  if (!z) return null;
+  return (
+    <form action={send} className="flex flex-col gap-3">
+      <input type="hidden" name="zrutka_id" value={z.id} />
+      <p className="text-sm text-muted">
+        Cel: {formatPrice(z.target)} · zebrano {formatPrice(z.collected)}
+      </p>
+      <div className="flex flex-col gap-1.5">
+        <label
+          htmlFor="zrutka-join-share"
+          className="text-[13px] font-medium text-faint"
+        >
+          Twój udział (zł)
+        </label>
+        <input
+          id="zrutka-join-share"
+          name="share"
+          value={share}
+          onChange={(e) => setShare(e.target.value)}
+          type="text"
+          inputMode="decimal"
+          required
+          placeholder="np. 25"
+          autoComplete="off"
+          className="rounded-xl border border-input-line bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-placeholder"
+        />
+      </div>
+      {!state.ok && state.error && (
+        <p className="text-sm text-red-600">{state.error}</p>
+      )}
+      <button
+        type="submit"
+        disabled={pending || !shareOk}
+        className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white hover:bg-accent/90 disabled:bg-sage-150 disabled:text-accent-deep"
+      >
+        {pending ? <SpinnerIcon /> : <CheckIcon />}
+        {pending ? "Dołączanie…" : "Dołącz do zrzutki"}
+      </button>
+    </form>
+  );
+}
+
+function ShareZrutkaForm({
+  wish,
+  onDone,
+}: {
+  wish: ChildWish;
+  onDone: () => void;
+}) {
+  const z = wish.zrutka;
+  const [state, send, pending] = useActionState(updateZrutkaShare, empty);
+  const [share, setShare] = useState(
+    z?.myShare != null ? String(z.myShare).replace(".", ",") : ""
+  );
+
+  useEffect(() => {
+    if (state.ok) onDone();
+  }, [state, onDone]);
+
+  const shareParsed = parsePrice(share);
+  const shareOk = shareParsed.kind === "value" && shareParsed.grosze > 0;
+
+  if (!z) return null;
+  return (
+    <form action={send} className="flex flex-col gap-3">
+      <input type="hidden" name="zrutka_id" value={z.id} />
+      <div className="flex flex-col gap-1.5">
+        <label
+          htmlFor="zrutka-share-share"
+          className="text-[13px] font-medium text-faint"
+        >
+          Twój udział (zł)
+        </label>
+        <input
+          id="zrutka-share-share"
+          name="share"
+          value={share}
+          onChange={(e) => setShare(e.target.value)}
+          type="text"
+          inputMode="decimal"
+          required
+          placeholder="np. 25"
+          autoComplete="off"
+          className="rounded-xl border border-input-line bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-placeholder"
+        />
+      </div>
+      {!state.ok && state.error && (
+        <p className="text-sm text-red-600">{state.error}</p>
+      )}
+      <button
+        type="submit"
+        disabled={pending || !shareOk}
+        className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white hover:bg-accent/90 disabled:bg-sage-150 disabled:text-accent-deep"
+      >
+        {pending ? <SpinnerIcon /> : <CheckIcon />}
+        {pending ? "Zapisywanie…" : "Zapisz udział"}
+      </button>
+    </form>
+  );
+}
+
+function ZrutkaControls({
+  wish,
+  isParent,
+}: {
+  wish: ChildWish;
+  isParent: boolean;
+}) {
+  const z = wish.zrutka;
+  const isDesktop = useMediaQuery("(min-width: 768px)");
+  const [dialog, setDialog] = useState<"create" | "join" | "share" | null>(
+    null
+  );
+  const [closeConfirm, setCloseConfirm] = useState<ConfirmState | null>(null);
+  const [closeState, closeAction, closePending] = useActionState(
+    closeZrutka,
+    empty
+  );
+
+  const dialogTitle =
+    dialog === "create"
+      ? "Utwórz zrzutkę"
+      : dialog === "join"
+        ? "Dołącz do zrzutki"
+        : "Zmień swój udział";
+
+  const dialogBody =
+    dialog === "create" ? (
+      <CreateZrutkaForm wish={wish} onDone={() => setDialog(null)} />
+    ) : dialog === "join" ? (
+      <JoinZrutkaForm wish={wish} onDone={() => setDialog(null)} />
+    ) : dialog === "share" ? (
+      <ShareZrutkaForm wish={wish} onDone={() => setDialog(null)} />
+    ) : null;
+
+  return (
+    <span
+      className="flex w-full flex-col gap-1.5 md:w-auto md:flex-row md:items-center md:gap-3"
+      onClick={(e) => e.stopPropagation()}
+    >
+      {z && <ZrutkaProgress z={z} />}
+      {!z && !isParent && (
+        <button
+          type="button"
+          onClick={() => setDialog("create")}
+          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-input-line bg-surface px-3 py-1.5 text-[13px] font-semibold text-ink hover:bg-mist"
+        >
+          <span className="md:hidden">Zrzutka</span>
+          <span className="hidden md:inline">Utwórz zrzutkę</span>
+        </button>
+      )}
+      {z && !isParent && !z.isMine && (
+        <button
+          type="button"
+          onClick={() => setDialog("join")}
+          className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-accent/90"
+        >
+          <span className="md:hidden">Zrzutka</span>
+          <span className="hidden md:inline">Dołącz do zrzutki</span>
+        </button>
+      )}
+      {z && !isParent && z.isMine && (
+        <button
+          type="button"
+          onClick={() => setDialog("share")}
+          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-input-line bg-surface px-3 py-1.5 text-[13px] font-semibold text-ink hover:bg-mist"
+        >
+          <span className="md:hidden">Zrzutka</span>
+          <span className="hidden md:inline">Zmień swój udział</span>
+        </button>
+      )}
+      {z && !isParent && z.isCreator && (
+        <button
+          type="button"
+          disabled={closePending}
+          onClick={() =>
+            setCloseConfirm({
+              message:
+                "Zakończyć zrzutkę? Życzenie wróci do puli prezentów.",
+              confirmLabel: "Zakończ",
+              tone: "danger",
+              onConfirm: () => {
+                const fd = new FormData();
+                fd.set("zrutka_id", String(z.id));
+                closeAction(fd);
+              },
+            })
+          }
+          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-input-line bg-surface px-3 py-1.5 text-[13px] font-semibold text-danger hover:bg-danger-soft disabled:opacity-50"
+        >
+          {closePending && <SpinnerIcon />}
+          Zakończ zrzutkę
+        </button>
+      )}
+      {!closeState.ok && closeState.error && (
+        <span className="text-[13px] text-red-600">{closeState.error}</span>
+      )}
+      {!isDesktop && dialog && (
+        <BottomSheet
+          open
+          onClose={() => setDialog(null)}
+          title={dialogTitle}
+          closeOnBackdrop
+        >
+          {dialogBody}
+        </BottomSheet>
+      )}
+      {isDesktop && dialog && (
+        <Presence
+          open
+          className="fixed inset-0 z-50 flex items-end justify-center p-4"
+          onClick={() => setDialog(null)}
+          backdrop
+          sheetClassName="relative w-full max-w-sm"
+          sheetOnClick={(e) => e.stopPropagation()}
+        >
+          <div className="rounded-2xl bg-surface p-4 shadow-lg">
+            <p className="mb-3 text-sm font-semibold text-ink">
+              {dialogTitle}
+            </p>
+            {dialogBody}
+            <button
+              type="button"
+              onClick={() => setDialog(null)}
+              className="mt-2 w-full rounded-xl px-4 py-2 text-sm font-medium text-muted hover:bg-mist"
+            >
+              Anuluj
+            </button>
+          </div>
+        </Presence>
+      )}
+      <ConfirmDialog state={closeConfirm} onClose={() => setCloseConfirm(null)} />
     </span>
   );
 }
