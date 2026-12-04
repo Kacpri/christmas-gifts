@@ -1284,7 +1284,7 @@ function WishCard({
     <li
       ref={liRef}
       style={liStyle}
-      className={`grid grid-cols-[auto_minmax(0,1fr)] gap-3 rounded-[10px] border border-[0.5px] border-line bg-surface p-2.5 pl-4 md:min-h-[96px] md:grid-rows-[auto_1fr] md:gap-3.5 md:p-3 md:pl-[18px] ${
+      className={`grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 rounded-[10px] border border-[0.5px] border-line bg-surface p-2.5 pl-4 md:min-h-[96px] md:grid-rows-[auto_1fr] md:gap-3.5 md:p-3 md:pl-[18px] ${
         purchased ? "opacity-60" : ""
       } ${liClassName ?? ""}`}
     >
@@ -1590,6 +1590,10 @@ function ReservationControls({
         className="flex flex-wrap items-center gap-2"
         onClick={(e) => e.stopPropagation()}
       >
+        {feedback}
+        {!reserveState.ok && reserveState.error && (
+          <span className="text-[13px] text-red-600">{reserveState.error}</span>
+        )}
         <button
           type="button"
           onClick={() => {
@@ -1628,10 +1632,6 @@ function ReservationControls({
           {reservePending && <SpinnerIcon />}
           Anonimowo
         </button>
-        {feedback}
-        {!reserveState.ok && reserveState.error && (
-          <span className="text-[13px] text-red-600">{reserveState.error}</span>
-        )}
       </span>
     );
   }
@@ -1642,6 +1642,13 @@ function ReservationControls({
         className="flex flex-wrap items-center gap-2"
         onClick={(e) => e.stopPropagation()}
       >
+        {feedback}
+        {(!buyState.ok && buyState.error) ||
+        (!cancelState.ok && cancelState.error) ? (
+          <span className="text-[13px] text-red-600">
+            {buyState.error ?? cancelState.error}
+          </span>
+        ) : null}
         <button
           type="button"
           onClick={() => {
@@ -1686,13 +1693,6 @@ function ReservationControls({
           )}
           Anuluj
         </button>
-        {feedback}
-        {(!buyState.ok && buyState.error) ||
-        (!cancelState.ok && cancelState.error) ? (
-          <span className="text-[13px] text-red-600">
-            {buyState.error ?? cancelState.error}
-          </span>
-        ) : null}
       </span>
     );
   }
@@ -1703,6 +1703,10 @@ function ReservationControls({
         className="flex flex-wrap items-center gap-2"
         onClick={(e) => e.stopPropagation()}
       >
+        {feedback}
+        {!unbuyState.ok && unbuyState.error && (
+          <span className="text-[13px] text-red-600">{unbuyState.error}</span>
+        )}
         <span           className="inline-flex items-center gap-1.5 rounded-full bg-sage-200 px-2.5 py-1 text-xs font-bold text-list-ink">
           <CheckIcon />
           Kupiony
@@ -1731,10 +1735,6 @@ function ReservationControls({
           {unbuyPending && <SpinnerIcon />}
           Cofnij
         </button>
-        {feedback}
-        {!unbuyState.ok && unbuyState.error && (
-          <span className="text-[13px] text-red-600">{unbuyState.error}</span>
-        )}
       </span>
     );
   }
