@@ -848,9 +848,11 @@ export function PlaylistPanel({ playlist }: { playlist: PlaylistPanelData }) {
                       disabled={removing}
                       aria-label={`Usuń ${track.name}`}
                       title="Usuń"
-                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-danger hover:bg-danger-soft disabled:opacity-50"
+                      className="group/btn flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-danger disabled:opacity-50"
                     >
-                      <TrashIcon />
+                      <span className="inline-flex transition-transform duration-150 ease-out pointer-fine:group-hover/btn:scale-[1.2] motion-reduce:transition-none">
+                        <TrashIcon />
+                      </span>
                     </button>
                   )}
                 </li>
