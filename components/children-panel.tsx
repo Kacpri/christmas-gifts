@@ -1241,7 +1241,10 @@ function wishNumberStyle(index: number): CSSProperties {
   const g = (1 - t) * 100;
   return {
     backgroundColor: `color-mix(in srgb, var(--color-accent) ${g}%, var(--color-mist))`,
-    color: `color-mix(in srgb, #ffffff ${g}%, var(--color-muted))`,
+    color:
+      g > 50
+        ? "#ffffff"
+        : `color-mix(in srgb, var(--color-accent-deep) ${g * 2}%, var(--color-muted))`,
   };
 }
 
