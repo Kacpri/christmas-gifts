@@ -1160,8 +1160,8 @@ function wishNumberStyle(index: number): CSSProperties {
   const t = Math.min(Math.max(index / 4, 0), 1);
   const g = (1 - t) * 100;
   return {
-    backgroundColor: `color-mix(in srgb, color-mix(in srgb, var(--color-accent) 20%, var(--color-surface)) ${g}%, var(--color-mist))`,
-    color: `color-mix(in srgb, var(--color-accent-deep) ${g}%, var(--color-muted))`,
+    backgroundColor: `color-mix(in srgb, var(--color-accent) ${g}%, var(--color-mist))`,
+    color: `color-mix(in srgb, #ffffff ${g}%, var(--color-muted))`,
   };
 }
 
