@@ -41,6 +41,7 @@ import { BottomSheet } from "@/components/bottom-sheet";
 import {
   DateSeparator,
   MessageBubble,
+  SwipeToReply,
   attachReplies,
   dayKey,
   type ChatMessage,
@@ -215,7 +216,7 @@ function tagBgClass(tag: Tag) {
   if (tag === "z listy") return "bg-sage-200";
   if (tag === "tematyczny") return "bg-honey-200";
   if (tag === "anonimowy") return "bg-violet-200";
-  if (tag === "zrzutka") return "bg-cyan-200";
+  if (tag === "zrzutka") return "bg-cyan-100";
   return "bg-rose-200";
 }
 
@@ -223,7 +224,7 @@ function tagTextClass(tag: Tag) {
   if (tag === "z listy") return "text-list-ink";
   if (tag === "tematyczny") return "text-honey-800";
   if (tag === "anonimowy") return "text-violet-800";
-  if (tag === "zrzutka") return "text-cyan-800";
+  if (tag === "zrzutka") return "text-cyan-700";
   return "text-rose-800";
 }
 
@@ -281,10 +282,12 @@ function TagPillIcon({ tag, size = 12 }: { tag: Tag; size?: number }) {
   if (tag === "zrzutka") {
     return (
       <svg {...common}>
-        <rect x="3" y="8" width="18" height="4" rx="1" />
-        <path d="M12 8v13" />
-        <path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7" />
-        <path d="M7.5 8a2.5 2.5 0 0 1 0-5C9.5 3 12 5 12 8c0-3 2.5-5 4.5-5a2.5 2.5 0 0 1 0 5" />
+        <path d="M3.5 12c0-3.6 3.4-6.5 7.5-6.5s7.5 2.9 7.5 6.5-3.4 6.5-7.5 6.5-7.5-2.9-7.5-6.5Z" />
+        <path d="M8 18v2" />
+        <path d="M15 18v2" />
+        <path d="M10 6h4" />
+        <path d="M16.5 10h.01" />
+        <path d="M18.5 10.5v3" />
       </svg>
     );
   }
@@ -363,7 +366,7 @@ function ZrutkaAvatar() {
   return (
     <span
       aria-hidden
-      className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-cyan-200 text-cyan-800"
+      className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-cyan-100 text-cyan-700"
     >
       <svg
         width="24"
@@ -375,10 +378,12 @@ function ZrutkaAvatar() {
         strokeLinecap="round"
         strokeLinejoin="round"
       >
-        <rect x="3" y="8" width="18" height="4" rx="1" />
-        <path d="M12 8v13" />
-        <path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7" />
-        <path d="M7.5 8a2.5 2.5 0 0 1 0-5C9.5 3 12 5 12 8c0-3 2.5-5 4.5-5a2.5 2.5 0 0 1 0 5" />
+        <path d="M3.5 12c0-3.6 3.4-6.5 7.5-6.5s7.5 2.9 7.5 6.5-3.4 6.5-7.5 6.5-7.5-2.9-7.5-6.5Z" />
+        <path d="M8 18v2" />
+        <path d="M15 18v2" />
+        <path d="M10 6h4" />
+        <path d="M16.5 10h.01" />
+        <path d="M18.5 10.5v3" />
       </svg>
     </span>
   );
@@ -615,6 +620,8 @@ export function ChatsPanel({
   const listRef = useRef<HTMLDivElement>(null);
   const chipsRef = useRef<HTMLDivElement>(null);
   const lastSentRef = useRef("");
+  const replyToRef = useRef<ChatMessage | null>(null);
+  const [swipeOpenId, setSwipeOpenId] = useState<number | null>(null);
   const selectedRef = useRef(selectedKey);
   selectedRef.current = selectedKey;
   const collapsedRef = useRef(collapsed);
@@ -2004,30 +2011,35 @@ export function ChatsPanel({
   useEffect(() => {
     if (!lotteryState.ok && lotteryState.error) {
       setValue((v) => v || lastSentRef.current);
+      setReplyTo(replyToRef.current);
     }
   }, [lotteryState]);
 
   useEffect(() => {
     if (!dmState.ok && dmState.error) {
       setValue((v) => v || lastSentRef.current);
+      setReplyTo(replyToRef.current);
     }
   }, [dmState]);
 
   useEffect(() => {
     if (!anonState.ok && anonState.error) {
       setValue((v) => v || lastSentRef.current);
+      setReplyTo(replyToRef.current);
     }
   }, [anonState]);
 
   useEffect(() => {
     if (!childState.ok && childState.error) {
       setValue((v) => v || lastSentRef.current);
+      setReplyTo(replyToRef.current);
     }
   }, [childState]);
 
   useEffect(() => {
     if (!zrutkaState.ok && zrutkaState.error) {
       setValue((v) => v || lastSentRef.current);
+      setReplyTo(replyToRef.current);
     }
   }, [zrutkaState]);
 
@@ -2058,7 +2070,8 @@ export function ChatsPanel({
       childState.ok ||
       zrutkaState.ok
     ) {
-      setReplyTo(null);
+      replyToRef.current = null;
+      setSwipeOpenId(null);
     }
   }, [lotteryState, dmState, anonState, childState, zrutkaState]);
 
@@ -2289,6 +2302,8 @@ export function ChatsPanel({
   useEffect(() => {
     setVisibleCount(30);
     setReplyTo(null);
+    replyToRef.current = null;
+    setSwipeOpenId(null);
   }, [selectedKey]);
 
   function loadOlder() {
@@ -3133,8 +3148,17 @@ export function ChatsPanel({
                       {(!prev || !sameDay) && (
                         <DateSeparator createdAt={m.createdAt} />
                       )}
-                      <div
-                        data-msg-id={m.id}
+                      <SwipeToReply
+                        id={m.id}
+                        message={m}
+                        isOwn={m.senderId === me}
+                        disabled={m.deleted}
+                        open={swipeOpenId === m.id}
+                        onOpen={setSwipeOpenId}
+                        onReply={(msg) => {
+                          handleReply(msg);
+                          setSwipeOpenId(null);
+                        }}
                         className={`flex ${
                           m.senderId === me ? "justify-end" : "justify-start"
                         } ${
@@ -3175,7 +3199,7 @@ export function ChatsPanel({
                                     : deleteMessage
                           }
                         />
-                      </div>
+                      </SwipeToReply>
                     </Fragment>
                   );
                 })}
@@ -3210,6 +3234,9 @@ export function ChatsPanel({
                   }
                   onSubmit={(e) => {
                     lastSentRef.current = value;
+                    replyToRef.current = replyTo;
+                    setReplyTo(null);
+                    setSwipeOpenId(null);
                     setValue("");
                     if (photo.file && !isAnon) {
                       e.preventDefault();

@@ -7,6 +7,7 @@ import {
   useState,
   useActionState,
   type ReactNode,
+  type TouchEvent as ReactTouchEvent,
 } from "react";
 import { createPortal } from "react-dom";
 
@@ -350,26 +351,19 @@ function MessageBubbleBase({
                   <DotsIcon />
                 </button>
               )}
-              {onReply && (
+              {isDesktop && onReply && (
                 <button
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
                     onReply(message);
                   }}
-                  onTouchStart={(e) => e.stopPropagation()}
-                  onTouchMove={(e) => e.stopPropagation()}
-                  onTouchEnd={(e) => e.stopPropagation()}
                   aria-label="Odpowiedz"
                   title="Odpowiedz"
-                  className={`-my-1 flex h-6 w-6 items-center justify-center rounded ${
+                  className={`-my-1 flex h-6 w-6 items-center justify-center rounded opacity-0 group-hover:opacity-100 focus-visible:opacity-100 ${
                     isOwn
                       ? "text-white/60 hover:text-white"
                       : "text-faint hover:text-ink"
-                  } ${
-                    isDesktop
-                      ? "opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-                      : "opacity-100"
                   }`}
                 >
                   <ReplyIcon />
@@ -565,6 +559,130 @@ function MessageBubbleBase({
 }
 
 export const MessageBubble = memo(MessageBubbleBase);
+
+const SWIPE_REVEAL = 126;
+const SWIPE_THRESHOLD = 80;
+
+export function SwipeToReply({
+  id,
+  message,
+  isOwn,
+  disabled,
+  open,
+  onOpen,
+  onReply,
+  className,
+  children,
+}: {
+  id: number;
+  message: ChatMessage;
+  isOwn: boolean;
+  disabled?: boolean;
+  open: boolean;
+  onOpen: (id: number | null) => void;
+  onReply: (message: ChatMessage) => void;
+  className?: string;
+  children: ReactNode;
+}) {
+  const isDesktop = useMediaQuery("(min-width: 768px)");
+  const [dragDx, setDragDx] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const startRef = useRef<{ x: number; y: number } | null>(null);
+  const horizontalRef = useRef(false);
+  const dir = isOwn ? -1 : 1;
+
+  useEffect(() => {
+    if (!open) {
+      setDragDx(0);
+      setDragging(false);
+    }
+  }, [open]);
+
+  if (isDesktop || disabled) {
+    return (
+      <div data-msg-id={id} className={className}>
+        {children}
+      </div>
+    );
+  }
+
+  const onTouchStart = (e: ReactTouchEvent) => {
+    const t = e.touches[0];
+    startRef.current = { x: t.clientX, y: t.clientY };
+    horizontalRef.current = false;
+  };
+
+  const onTouchMove = (e: ReactTouchEvent) => {
+    const s = startRef.current;
+    if (!s) return;
+    const t = e.touches[0];
+    const dx = t.clientX - s.x;
+    const dy = t.clientY - s.y;
+    if (!horizontalRef.current) {
+      if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) && dx * dir > 0) {
+        horizontalRef.current = true;
+        setDragging(true);
+      } else if (Math.abs(dy) > 12) {
+        startRef.current = null;
+        return;
+      } else {
+        return;
+      }
+    }
+    setDragDx(Math.max(0, Math.min(SWIPE_REVEAL, Math.abs(dx))) * dir);
+  };
+
+  const onTouchEnd = () => {
+    if (horizontalRef.current) {
+      if (Math.abs(dragDx) >= SWIPE_THRESHOLD) {
+        onOpen(id);
+      }
+      setDragDx(0);
+      setDragging(false);
+    }
+    startRef.current = null;
+    horizontalRef.current = false;
+  };
+
+  const translate = open ? SWIPE_REVEAL * dir : dragDx;
+
+  return (
+    <div
+      data-msg-id={id}
+      className={`${className ?? ""} relative touch-pan-y`}
+      onTouchStart={onTouchStart}
+      onTouchMove={onTouchMove}
+      onTouchEnd={onTouchEnd}
+      onTouchCancel={onTouchEnd}
+    >
+      <button
+        type="button"
+        tabIndex={open ? 0 : -1}
+        aria-hidden={!open}
+        onClick={() => {
+          onReply(message);
+          onOpen(null);
+        }}
+        className={`absolute top-1/2 z-0 flex -translate-y-1/2 items-center gap-1.5 rounded-full border border-input-line bg-surface px-3 py-2 text-[13px] font-semibold text-ink shadow-sm ${
+          isOwn ? "right-0" : "left-0"
+        }`}
+        style={{ opacity: open || dragging ? 1 : 0 }}
+      >
+        <ReplyIcon />
+        Odpowiedz
+      </button>
+      <div
+        className="relative z-10"
+        style={{
+          transform: translate !== 0 ? `translateX(${translate}px)` : undefined,
+          transition: dragging ? "none" : "transform 200ms ease-out",
+        }}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
 
 function SmileyIcon() {
   return (

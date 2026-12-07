@@ -24,6 +24,7 @@ import {
 import {
   DateSeparator,
   MessageBubble,
+  SwipeToReply,
   attachReplies,
   dayKey,
   type ChatMessage,
@@ -70,6 +71,8 @@ export function GroupChatSection({
   const prevCollapsedRef = useRef(collapsed);
   const prevDesktopRef = useRef(isDesktop);
   const lastSentRef = useRef("");
+  const replyToRef = useRef<ChatMessage | null>(null);
+  const [swipeOpenId, setSwipeOpenId] = useState<number | null>(null);
   const collapsedRef = useRef(collapsed);
   collapsedRef.current = collapsed;
   const localRef = useRef(local);
@@ -78,6 +81,7 @@ export function GroupChatSection({
   useEffect(() => {
     if (!state.ok && state.error) {
       setValue((v) => v || lastSentRef.current);
+      setReplyTo(replyToRef.current);
     }
   }, [state]);
 
@@ -87,7 +91,8 @@ export function GroupChatSection({
   useEffect(() => {
     if (state.ok) {
       photoClearRef.current();
-      setReplyTo(null);
+      replyToRef.current = null;
+      setSwipeOpenId(null);
     }
   }, [state]);
 
@@ -497,8 +502,17 @@ export function GroupChatSection({
                 {(!prev || !sameDay) && (
                   <DateSeparator createdAt={m.createdAt} />
                 )}
-                <div
-                  data-msg-id={m.id}
+                <SwipeToReply
+                  id={m.id}
+                  message={m}
+                  isOwn={m.senderId === me}
+                  disabled={m.deleted}
+                  open={swipeOpenId === m.id}
+                  onOpen={setSwipeOpenId}
+                  onReply={(msg) => {
+                    handleReply(msg);
+                    setSwipeOpenId(null);
+                  }}
                   className={`flex ${
                     m.senderId === me ? "justify-end" : "justify-start"
                   } ${
@@ -519,7 +533,7 @@ export function GroupChatSection({
                     editAction={editGroupMessage}
                     deleteAction={deleteGroupMessage}
                   />
-                </div>
+                </SwipeToReply>
               </Fragment>
             );
           })}
@@ -537,6 +551,9 @@ export function GroupChatSection({
           action={sendAction}
           onSubmit={(e) => {
             lastSentRef.current = value;
+            replyToRef.current = replyTo;
+            setReplyTo(null);
+            setSwipeOpenId(null);
             setValue("");
             if (photo.file) {
               e.preventDefault();
