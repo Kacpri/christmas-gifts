@@ -1296,7 +1296,7 @@ function WishCard({
   const hasImage = wish.imageUrl != null;
   const showPill = r != null && !r.isMine;
   const showControls = !isParent && !(r && !r.isMine) && z == null;
-  const showZrutka = z != null || !isParent;
+  const showZrutka = z != null || (!isParent && !wish.reservation);
   const showLeft = wish.price != null || wish.link != null;
   const hasActionRow = showLeft || showPill || showControls || showZrutka;
   return (
@@ -2002,11 +2002,15 @@ function ZrutkaControls({
 
   return (
     <span
-      className="flex w-full flex-col gap-1.5 md:w-auto md:flex-row md:items-center md:gap-3"
+      className={
+        z
+          ? "flex w-full flex-col gap-1.5 md:w-auto md:flex-row md:items-center md:gap-3"
+          : "flex items-center gap-2"
+      }
       onClick={(e) => e.stopPropagation()}
     >
       {z && <ZrutkaProgress z={z} />}
-      {!z && !isParent && (
+      {!z && !isParent && !wish.reservation && (
         <button
           type="button"
           onClick={() => setDialog("create")}
