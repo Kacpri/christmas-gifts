@@ -10,7 +10,7 @@ import {
 } from "@/components/chats-panel";
 import { type ChildWishZrutka } from "@/components/children-panel";
 import { Dashboard, type GiftsData } from "@/components/dashboard";
-import { attachReplies } from "@/components/message-bubble";
+import { attachReplies } from "@/lib/chat-message";
 import type { Wish } from "@/components/wish-form";
 import { declineName } from "@/lib/declension";
 import type { DishCategory } from "@/lib/dishes";

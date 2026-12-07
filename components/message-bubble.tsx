@@ -13,56 +13,19 @@ import { createPortal } from "react-dom";
 import { type ActionResult } from "@/app/actions";
 import { ConfirmDialog, type ConfirmState } from "@/components/confirm-dialog";
 import { Lightbox } from "@/components/lightbox";
+import {
+  attachReplies,
+  type ChatMessage,
+  type ReplyRef,
+} from "@/lib/chat-message";
 import { timeOf } from "@/lib/format";
-import { REACTION_EMOJIS, type ReactionGroup } from "@/lib/reactions";
+import { REACTION_EMOJIS } from "@/lib/reactions";
 import { useMediaQuery } from "@/lib/use-media-query";
 
+export { attachReplies };
+export type { ChatMessage, ReplyRef };
+
 const empty: ActionResult = { ok: false };
-
-export type ReplyRef = {
-  id: number;
-  senderName: string;
-  text: string;
-  deleted: boolean;
-};
-
-export type ChatMessage = {
-  id: number;
-  senderId: string;
-  senderName?: string | null;
-  text: string;
-  createdAt: string;
-  editedAt: string | null;
-  deleted: boolean;
-  imageUrl: string | null;
-  imageWidth: number | null;
-  imageHeight: number | null;
-  reactions: ReactionGroup[];
-  replyToId: number | null;
-  replyTo: ReplyRef | null;
-};
-
-export function attachReplies(
-  list: ChatMessage[],
-  meId: string,
-  nameOf: (senderId: string) => string
-): ChatMessage[] {
-  const byId = new Map(list.map((m) => [m.id, m]));
-  return list.map((m) => {
-    if (m.replyToId == null) return m;
-    const t = byId.get(m.replyToId);
-    if (!t) return m;
-    return {
-      ...m,
-      replyTo: {
-        id: t.id,
-        senderName: t.senderId === meId ? "Ty" : nameOf(t.senderId),
-        text: t.text,
-        deleted: t.deleted,
-      },
-    };
-  });
-}
 
 export const dayKey = (iso: string) => {
   const d = new Date(iso);
