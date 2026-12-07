@@ -282,12 +282,16 @@ function TagPillIcon({ tag, size = 12 }: { tag: Tag; size?: number }) {
   if (tag === "zrzutka") {
     return (
       <svg {...common}>
-        <path d="M3.5 12c0-3.6 3.4-6.5 7.5-6.5s7.5 2.9 7.5 6.5-3.4 6.5-7.5 6.5-7.5-2.9-7.5-6.5Z" />
-        <path d="M8 18v2" />
-        <path d="M15 18v2" />
-        <path d="M10 6h4" />
-        <path d="M16.5 10h.01" />
-        <path d="M18.5 10.5v3" />
+        <path d="M7 7h10a3 3 0 0 1 3 3v5a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-5a3 3 0 0 1 3-3Z" />
+        <path d="M7 7 5.5 4.5" />
+        <path d="M17 7l1.5-2.5" />
+        <path d="M9 11h.01" />
+        <path d="M15 11h.01" />
+        <rect x="9" y="13" width="6" height="4" rx="2" />
+        <path d="M11 15h.01" />
+        <path d="M13 15h.01" />
+        <path d="M9 19v1.5" />
+        <path d="M15 19v1.5" />
       </svg>
     );
   }
@@ -378,12 +382,16 @@ function ZrutkaAvatar() {
         strokeLinecap="round"
         strokeLinejoin="round"
       >
-        <path d="M3.5 12c0-3.6 3.4-6.5 7.5-6.5s7.5 2.9 7.5 6.5-3.4 6.5-7.5 6.5-7.5-2.9-7.5-6.5Z" />
-        <path d="M8 18v2" />
-        <path d="M15 18v2" />
-        <path d="M10 6h4" />
-        <path d="M16.5 10h.01" />
-        <path d="M18.5 10.5v3" />
+        <path d="M7 7h10a3 3 0 0 1 3 3v5a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-5a3 3 0 0 1 3-3Z" />
+        <path d="M7 7 5.5 4.5" />
+        <path d="M17 7l1.5-2.5" />
+        <path d="M9 11h.01" />
+        <path d="M15 11h.01" />
+        <rect x="9" y="13" width="6" height="4" rx="2" />
+        <path d="M11 15h.01" />
+        <path d="M13 15h.01" />
+        <path d="M9 19v1.5" />
+        <path d="M15 19v1.5" />
       </svg>
     </span>
   );
