@@ -85,7 +85,10 @@ export function GroupChatSection({
   photoClearRef.current = photo.clear;
 
   useEffect(() => {
-    if (state.ok) photoClearRef.current();
+    if (state.ok) {
+      photoClearRef.current();
+      setReplyTo(null);
+    }
   }, [state]);
 
   useEffect(() => {

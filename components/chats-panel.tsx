@@ -2051,6 +2051,18 @@ export function ChatsPanel({
   }, [zrutkaState]);
 
   useEffect(() => {
+    if (
+      lotteryState.ok ||
+      dmState.ok ||
+      anonState.ok ||
+      childState.ok ||
+      zrutkaState.ok
+    ) {
+      setReplyTo(null);
+    }
+  }, [lotteryState, dmState, anonState, childState, zrutkaState]);
+
+  useEffect(() => {
     setLotteryMsgs((prev) => {
       let changed = false;
       const next: Record<string, ChatMessage[]> = {};
