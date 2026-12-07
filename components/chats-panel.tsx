@@ -621,7 +621,6 @@ export function ChatsPanel({
   const chipsRef = useRef<HTMLDivElement>(null);
   const lastSentRef = useRef("");
   const replyToRef = useRef<ChatMessage | null>(null);
-  const [swipeOpenId, setSwipeOpenId] = useState<number | null>(null);
   const selectedRef = useRef(selectedKey);
   selectedRef.current = selectedKey;
   const collapsedRef = useRef(collapsed);
@@ -2071,7 +2070,6 @@ export function ChatsPanel({
       zrutkaState.ok
     ) {
       replyToRef.current = null;
-      setSwipeOpenId(null);
     }
   }, [lotteryState, dmState, anonState, childState, zrutkaState]);
 
@@ -2303,7 +2301,6 @@ export function ChatsPanel({
     setVisibleCount(30);
     setReplyTo(null);
     replyToRef.current = null;
-    setSwipeOpenId(null);
   }, [selectedKey]);
 
   function loadOlder() {
@@ -3153,12 +3150,7 @@ export function ChatsPanel({
                         message={m}
                         isOwn={m.senderId === me}
                         disabled={m.deleted}
-                        open={swipeOpenId === m.id}
-                        onOpen={setSwipeOpenId}
-                        onReply={(msg) => {
-                          handleReply(msg);
-                          setSwipeOpenId(null);
-                        }}
+                        onReply={handleReply}
                         className={`flex ${
                           m.senderId === me ? "justify-end" : "justify-start"
                         } ${
@@ -3236,7 +3228,6 @@ export function ChatsPanel({
                     lastSentRef.current = value;
                     replyToRef.current = replyTo;
                     setReplyTo(null);
-                    setSwipeOpenId(null);
                     setValue("");
                     if (photo.file && !isAnon) {
                       e.preventDefault();

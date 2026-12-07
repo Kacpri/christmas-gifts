@@ -72,7 +72,6 @@ export function GroupChatSection({
   const prevDesktopRef = useRef(isDesktop);
   const lastSentRef = useRef("");
   const replyToRef = useRef<ChatMessage | null>(null);
-  const [swipeOpenId, setSwipeOpenId] = useState<number | null>(null);
   const collapsedRef = useRef(collapsed);
   collapsedRef.current = collapsed;
   const localRef = useRef(local);
@@ -92,7 +91,6 @@ export function GroupChatSection({
     if (state.ok) {
       photoClearRef.current();
       replyToRef.current = null;
-      setSwipeOpenId(null);
     }
   }, [state]);
 
@@ -507,12 +505,7 @@ export function GroupChatSection({
                   message={m}
                   isOwn={m.senderId === me}
                   disabled={m.deleted}
-                  open={swipeOpenId === m.id}
-                  onOpen={setSwipeOpenId}
-                  onReply={(msg) => {
-                    handleReply(msg);
-                    setSwipeOpenId(null);
-                  }}
+                  onReply={handleReply}
                   className={`flex ${
                     m.senderId === me ? "justify-end" : "justify-start"
                   } ${
@@ -553,7 +546,6 @@ export function GroupChatSection({
             lastSentRef.current = value;
             replyToRef.current = replyTo;
             setReplyTo(null);
-            setSwipeOpenId(null);
             setValue("");
             if (photo.file) {
               e.preventDefault();

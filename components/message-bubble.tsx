@@ -568,8 +568,6 @@ export function SwipeToReply({
   message,
   isOwn,
   disabled,
-  open,
-  onOpen,
   onReply,
   className,
   children,
@@ -578,8 +576,6 @@ export function SwipeToReply({
   message: ChatMessage;
   isOwn: boolean;
   disabled?: boolean;
-  open: boolean;
-  onOpen: (id: number | null) => void;
   onReply: (message: ChatMessage) => void;
   className?: string;
   children: ReactNode;
@@ -590,13 +586,6 @@ export function SwipeToReply({
   const startRef = useRef<{ x: number; y: number } | null>(null);
   const horizontalRef = useRef(false);
   const dir = isOwn ? -1 : 1;
-
-  useEffect(() => {
-    if (!open) {
-      setDragDx(0);
-      setDragging(false);
-    }
-  }, [open]);
 
   if (isDesktop || disabled) {
     return (
@@ -635,7 +624,7 @@ export function SwipeToReply({
   const onTouchEnd = () => {
     if (horizontalRef.current) {
       if (Math.abs(dragDx) >= SWIPE_THRESHOLD) {
-        onOpen(id);
+        onReply(message);
       }
       setDragDx(0);
       setDragging(false);
@@ -644,37 +633,30 @@ export function SwipeToReply({
     horizontalRef.current = false;
   };
 
-  const translate = open ? SWIPE_REVEAL * dir : dragDx;
-
   return (
     <div
       data-msg-id={id}
-      className={`${className ?? ""} relative touch-pan-y`}
+      className="relative touch-pan-y"
       onTouchStart={onTouchStart}
       onTouchMove={onTouchMove}
       onTouchEnd={onTouchEnd}
       onTouchCancel={onTouchEnd}
     >
-      <button
-        type="button"
-        tabIndex={open ? 0 : -1}
-        aria-hidden={!open}
-        onClick={() => {
-          onReply(message);
-          onOpen(null);
-        }}
-        className={`absolute top-1/2 z-0 flex -translate-y-1/2 items-center gap-1.5 rounded-full border border-input-line bg-surface px-3 py-2 text-[13px] font-semibold text-ink shadow-sm ${
+      <span
+        aria-hidden
+        className={`pointer-events-none absolute top-1/2 z-0 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full border border-input-line bg-surface text-ink shadow-sm ${
           isOwn ? "right-0" : "left-0"
         }`}
-        style={{ opacity: open || dragging ? 1 : 0 }}
+        style={{
+          opacity: dragging ? Math.min(1, Math.abs(dragDx) / SWIPE_REVEAL) : 0,
+        }}
       >
         <ReplyIcon />
-        Odpowiedz
-      </button>
+      </span>
       <div
-        className="relative z-10"
+        className={className}
         style={{
-          transform: translate !== 0 ? `translateX(${translate}px)` : undefined,
+          transform: dragDx !== 0 ? `translateX(${dragDx}px)` : undefined,
           transition: dragging ? "none" : "transform 200ms ease-out",
         }}
       >
