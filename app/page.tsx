@@ -913,7 +913,13 @@ export default async function Home() {
   const zrutkaReactionsByMsg = reactionRowsByMessage(zrutkaReactionRows);
   const wishById = new Map((childWishRows ?? []).map((w) => [w.id, w]));
   const childById = new Map((childRows ?? []).map((c) => [c.id, c]));
-  const zrutkaChatThreads: ZrutkaChatThread[] = myZrutkaRows.map((z) => {
+  const zrutkaChatThreads: ZrutkaChatThread[] = myZrutkaRows
+    .filter(
+      (z) =>
+        z.status !== "closed" ||
+        zrutkaMsgsAll.some((m) => m.zrutka_id === z.id)
+    )
+    .map((z) => {
     const wish = wishById.get(z.child_wish_id);
     const child = wish ? childById.get(wish.child_id) : undefined;
     const convMsgs = zrutkaMsgsAll.filter((m) => m.zrutka_id === z.id);

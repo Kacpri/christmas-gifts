@@ -1871,6 +1871,7 @@ export function Dashboard({
       body: (
         <MemoChildrenPanel
           {...kids}
+          narrow={isTwoCol}
           onAnimState={childrenFormAnim}
           onOpenChildChat={handleOpenChildChat}
         />

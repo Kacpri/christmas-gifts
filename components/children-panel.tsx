@@ -114,9 +114,11 @@ export function ChildrenPanel({
   users,
   onAnimState,
   onOpenChildChat,
+  narrow,
 }: ChildrenData & {
   onAnimState?: (on: boolean) => void;
   onOpenChildChat?: (childId: number) => void;
+  narrow?: boolean;
 }) {
   const [selectedId, setSelectedId] = useState<number | null>(
     kids[0]?.id ?? null
@@ -252,6 +254,7 @@ export function ChildrenPanel({
           child={selected}
           users={users}
           onOpenChildChat={onOpenChildChat}
+          narrow={narrow}
         />
       )}
       <ConfirmDialog
@@ -588,11 +591,13 @@ function ChildDetail({
   child,
   users,
   onOpenChildChat,
+  narrow,
 }: {
   me: string;
   child: ChildItem;
   users: { id: string; fullName: string }[];
   onOpenChildChat?: (childId: number) => void;
+  narrow?: boolean;
 }) {
   const isParent = child.isMyChild;
   const [localWishes, setLocalWishes] = useState<ChildWish[]>(child.wishes);
@@ -1066,6 +1071,7 @@ function ChildDetail({
                           ? () => onOpenChildChat(child.id)
                           : undefined
                       }
+                      narrow={narrow}
                     />
                   ))}
                   {!wishAddOpen && <li>{wishAddButton}</li>}
@@ -1084,6 +1090,7 @@ function ChildDetail({
                   onOpenChat={
                     onOpenChildChat ? () => onOpenChildChat(child.id) : undefined
                   }
+                  narrow={narrow}
                 />
               ))}
             </ul>
@@ -1277,6 +1284,7 @@ function WishCard({
   liClassName,
   gripAttributes,
   gripListeners,
+  narrow,
 }: {
   wish: ChildWish;
   index: number;
@@ -1289,6 +1297,7 @@ function WishCard({
   liClassName?: string;
   gripAttributes?: DraggableAttributes;
   gripListeners?: SyntheticListenerMap;
+  narrow?: boolean;
 }) {
   const purchased = wish.reservation?.state === "purchased";
   const r = wish.reservation;
@@ -1368,7 +1377,13 @@ function WishCard({
           )}
         </div>
       {hasActionRow && (
-        <div className="row-start-2 col-start-2 contents md:flex md:items-center md:gap-2 md:self-end">
+        <div
+          className={
+            narrow
+              ? "row-start-2 col-start-2 contents"
+              : "row-start-2 col-start-2 contents md:flex md:items-center md:gap-2 md:self-end"
+          }
+        >
           {showLeft && (
             <div className="col-start-2 flex min-w-0 flex-wrap items-center gap-1.5">
               <WishPrice price={wish.price} purchased={purchased} />
@@ -1384,8 +1399,14 @@ function WishCard({
                     onClick={(e) => e.stopPropagation()}
                     className="inline-flex w-fit items-center gap-1.5 text-[13px] font-medium text-[#4a5c50] transition-colors duration-150 hover:text-ink dark:text-muted"
                   >
-                    <span className="md:hidden">Zobacz</span>
-                    <span className="hidden md:inline">Zobacz w sklepie</span>
+                    {narrow ? (
+                      <span>Zobacz</span>
+                    ) : (
+                      <>
+                        <span className="md:hidden">Zobacz</span>
+                        <span className="hidden md:inline">Zobacz w sklepie</span>
+                      </>
+                    )}
                     <ExternalLinkIcon />
                   </a>
                 </>
@@ -1393,7 +1414,13 @@ function WishCard({
             </div>
           )}
           {(showPill || showControls || showZrutka) && (
-            <div className="col-span-2 flex flex-wrap items-center justify-end gap-2 md:col-auto md:ml-auto">
+            <div
+              className={
+                narrow
+                  ? "col-span-2 flex flex-wrap items-center justify-end gap-2"
+                  : "col-span-2 flex flex-wrap items-center justify-end gap-2 md:col-auto md:ml-auto"
+              }
+            >
               {showPill && <ReservationPill reservation={r} />}
               {showControls && (
                 <ReservationControls
@@ -1402,7 +1429,9 @@ function WishCard({
                   onOpenChat={onOpenChat}
                 />
               )}
-              {showZrutka && <ZrutkaControls wish={wish} isParent={isParent} />}
+              {showZrutka && (
+                <ZrutkaControls wish={wish} isParent={isParent} narrow={narrow} />
+              )}
             </div>
           )}
         </div>
@@ -1416,11 +1445,13 @@ function ChildWishRow({
   index,
   onOptimistic,
   onOpenChat,
+  narrow,
 }: {
   wish: ChildWish;
   index: number;
   onOptimistic: (r: ChildReservation | null) => void;
   onOpenChat?: () => void;
+  narrow?: boolean;
 }) {
   return (
     <WishCard
@@ -1429,6 +1460,7 @@ function ChildWishRow({
       isParent={false}
       onOptimistic={onOptimistic}
       onOpenChat={onOpenChat}
+      narrow={narrow}
     />
   );
 }
@@ -1441,6 +1473,7 @@ function SortableChildWishRow({
   onOptimistic,
   onCancelEdit,
   onOpenChat,
+  narrow,
 }: {
   wish: ChildWish;
   index: number;
@@ -1449,6 +1482,7 @@ function SortableChildWishRow({
   onOptimistic: (r: ChildReservation | null) => void;
   onCancelEdit: () => void;
   onOpenChat?: () => void;
+  narrow?: boolean;
 }) {
   const {
     attributes,
@@ -1484,6 +1518,7 @@ function SortableChildWishRow({
       liClassName={isDragging ? "relative z-10 opacity-50" : ""}
       gripAttributes={attributes}
       gripListeners={listeners}
+      narrow={narrow}
     />
   );
 }
@@ -1721,7 +1756,7 @@ function ReservationPill({ reservation }: { reservation: ChildReservation }) {
   );
 }
 
-function ZrutkaProgress({ z }: { z: ChildWishZrutka }) {
+function ZrutkaProgress({ z, narrow }: { z: ChildWishZrutka; narrow?: boolean }) {
   const pct =
     z.target > 0 ? Math.min(100, Math.round((z.collected / z.target) * 100)) : 0;
   return (
@@ -1741,7 +1776,11 @@ function ZrutkaProgress({ z }: { z: ChildWishZrutka }) {
           </span>
         )}
       </span>
-      <span className="block h-1.5 w-full max-w-[220px] overflow-hidden rounded-full bg-line">
+      <span
+        className={`block h-1.5 overflow-hidden rounded-full bg-line ${
+          narrow ? "w-full" : "w-full md:max-w-[220px]"
+        }`}
+      >
         <span
           className="block h-full rounded-full bg-accent"
           style={{ width: `${pct}%` }}
@@ -1969,9 +2008,11 @@ function ShareZrutkaForm({
 function ZrutkaControls({
   wish,
   isParent,
+  narrow,
 }: {
   wish: ChildWish;
   isParent: boolean;
+  narrow?: boolean;
 }) {
   const z = wish.zrutka;
   const isDesktop = useMediaQuery("(min-width: 768px)");
@@ -2004,20 +2045,28 @@ function ZrutkaControls({
     <span
       className={
         z
-          ? "flex w-full flex-col gap-1.5 md:w-auto md:flex-row md:items-center md:gap-3"
+          ? narrow
+            ? "flex w-full flex-col gap-1.5"
+            : "flex w-full flex-col gap-1.5 md:w-auto md:flex-row md:items-center md:gap-3"
           : "flex items-center gap-2"
       }
       onClick={(e) => e.stopPropagation()}
     >
-      {z && <ZrutkaProgress z={z} />}
+      {z && <ZrutkaProgress z={z} narrow={narrow} />}
       {!z && !isParent && !wish.reservation && (
         <button
           type="button"
           onClick={() => setDialog("create")}
           className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-input-line bg-surface px-3 py-1.5 text-[13px] font-semibold text-ink hover:bg-mist"
         >
-          <span className="md:hidden">Zrzutka</span>
-          <span className="hidden md:inline">Utwórz zrzutkę</span>
+          {narrow ? (
+            <span>Utwórz</span>
+          ) : (
+            <>
+              <span className="md:hidden">Utwórz</span>
+              <span className="hidden md:inline">Utwórz zrzutkę</span>
+            </>
+          )}
         </button>
       )}
       {z && !isParent && !z.isMine && (
@@ -2026,8 +2075,14 @@ function ZrutkaControls({
           onClick={() => setDialog("join")}
           className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-accent/90"
         >
-          <span className="md:hidden">Zrzutka</span>
-          <span className="hidden md:inline">Dołącz do zrzutki</span>
+          {narrow ? (
+            <span>Dołącz</span>
+          ) : (
+            <>
+              <span className="md:hidden">Dołącz</span>
+              <span className="hidden md:inline">Dołącz do zrzutki</span>
+            </>
+          )}
         </button>
       )}
       {z && !isParent && z.isMine && (
@@ -2036,8 +2091,14 @@ function ZrutkaControls({
           onClick={() => setDialog("share")}
           className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-input-line bg-surface px-3 py-1.5 text-[13px] font-semibold text-ink hover:bg-mist"
         >
-          <span className="md:hidden">Zrzutka</span>
-          <span className="hidden md:inline">Zmień swój udział</span>
+          {narrow ? (
+            <span>Zmień udział</span>
+          ) : (
+            <>
+              <span className="md:hidden">Zmień udział</span>
+              <span className="hidden md:inline">Zmień swój udział</span>
+            </>
+          )}
         </button>
       )}
       {z && !isParent && z.isCreator && (
