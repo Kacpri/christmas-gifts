@@ -282,7 +282,8 @@ function TagPillIcon({ tag, size = 12 }: { tag: Tag; size?: number }) {
   if (tag === "zrzutka") {
     return (
       <svg {...common}>
-        <path d="M7.5 3.5h3.5" />
+        <path d="M9 5h3" />
+        <path d="M3.5 11.5c-1.6-.2-2.6 1.3-1.7 2.4.7.8 2 .4 2-.8" />
         <rect x="3.5" y="6" width="15" height="13" rx="6.5" />
         <path d="M12.5 6.2 13.5 3.5 15 6.3" />
         <rect x="16.5" y="10" width="4.5" height="5" rx="2" />
@@ -380,7 +381,8 @@ function ZrutkaAvatar() {
         strokeLinecap="round"
         strokeLinejoin="round"
       >
-        <path d="M7.5 3.5h3.5" />
+        <path d="M9 5h3" />
+        <path d="M3.5 11.5c-1.6-.2-2.6 1.3-1.7 2.4.7.8 2 .4 2-.8" />
         <rect x="3.5" y="6" width="15" height="13" rx="6.5" />
         <path d="M12.5 6.2 13.5 3.5 15 6.3" />
         <rect x="16.5" y="10" width="4.5" height="5" rx="2" />

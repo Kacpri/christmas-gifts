@@ -1302,12 +1302,15 @@ function WishCard({
   const purchased = wish.reservation?.state === "purchased";
   const r = wish.reservation;
   const z = wish.zrutka;
+  const isDesktop = useMediaQuery("(min-width: 768px)");
   const hasImage = wish.imageUrl != null;
   const showPill = r != null && !r.isMine;
   const showControls = !isParent && !(r && !r.isMine) && z == null;
   const showZrutka = z != null || (!isParent && !wish.reservation);
   const showLeft = wish.price != null || wish.link != null;
   const hasActionRow = showLeft || showPill || showControls || showZrutka;
+  const zInline = showZrutka && (z == null || (isDesktop && !narrow));
+  const zBlock = showZrutka && z != null && (!isDesktop || narrow);
   return (
     <li
       ref={liRef}
@@ -1377,15 +1380,9 @@ function WishCard({
           )}
         </div>
       {hasActionRow && (
-        <div
-          className={
-            narrow
-              ? "row-start-2 col-start-2 contents"
-              : "row-start-2 col-start-2 contents md:flex md:items-center md:gap-2 md:self-end"
-          }
-        >
+        <div className="row-start-2 col-start-2 flex min-w-0 flex-wrap items-center gap-2 md:self-end">
           {showLeft && (
-            <div className="col-start-2 flex min-w-0 flex-wrap items-center gap-1.5">
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
               <WishPrice price={wish.price} purchased={purchased} />
               {wish.link && (
                 <>
@@ -1400,11 +1397,11 @@ function WishCard({
                     className="inline-flex w-fit items-center gap-1.5 text-[13px] font-medium text-[#4a5c50] transition-colors duration-150 hover:text-ink dark:text-muted"
                   >
                     {narrow ? (
-                      <span>Zobacz</span>
+                      <span>Zobacz na stronie</span>
                     ) : (
                       <>
                         <span className="md:hidden">Zobacz</span>
-                        <span className="hidden md:inline">Zobacz w sklepie</span>
+                        <span className="hidden md:inline">Zobacz na stronie</span>
                       </>
                     )}
                     <ExternalLinkIcon />
@@ -1413,26 +1410,24 @@ function WishCard({
               )}
             </div>
           )}
-          {(showPill || showControls || showZrutka) && (
-            <div
-              className={
-                narrow
-                  ? "col-span-2 flex flex-wrap items-center justify-end gap-2"
-                  : "col-span-2 flex flex-wrap items-center justify-end gap-2 md:col-auto md:ml-auto"
-              }
-            >
+          {(showPill || showControls || zInline) && (
+            <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
               {showPill && <ReservationPill reservation={r} />}
               {showControls && (
                 <ReservationControls
                   wish={wish}
+                  narrow={narrow}
                   onOptimistic={onOptimistic}
                   onOpenChat={onOpenChat}
                 />
               )}
-              {showZrutka && (
+              {zInline && (
                 <ZrutkaControls wish={wish} isParent={isParent} narrow={narrow} />
               )}
             </div>
+          )}
+          {zBlock && (
+            <ZrutkaControls wish={wish} isParent={isParent} narrow={narrow} />
           )}
         </div>
       )}
@@ -1544,13 +1539,18 @@ function WishPrice({
 
 function ReservationControls({
   wish,
+  narrow,
   onOptimistic,
   onOpenChat,
 }: {
   wish: ChildWish;
+  narrow?: boolean;
   onOptimistic: (r: ChildReservation | null) => void;
   onOpenChat?: () => void;
 }) {
+  const btnSize = narrow
+    ? "px-2 py-1 text-xs"
+    : "px-2 py-1 text-xs md:px-3 md:py-1.5 md:text-[13px]";
   const [reserveState, reserveAction, reservePending] = useActionState(
     reserveChildWish,
     empty
@@ -1612,7 +1612,7 @@ function ReservationControls({
             reserveAction(fd());
           }}
           disabled={busy}
-          className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-accent/90 disabled:bg-sage-150 disabled:text-accent-deep"
+          className={`inline-flex items-center justify-center gap-1.5 rounded-lg bg-accent ${btnSize} font-semibold text-white hover:bg-accent/90 disabled:bg-sage-150 disabled:text-accent-deep`}
         >
           {reservePending && <SpinnerIcon />}
           Zarezerwuj
@@ -1630,7 +1630,7 @@ function ReservationControls({
             reserveAction(fd(true));
           }}
           disabled={busy}
-          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-input-line bg-surface px-3 py-1.5 text-[13px] font-semibold text-ink hover:bg-mist disabled:opacity-50"
+          className={`inline-flex items-center justify-center gap-1.5 rounded-lg border border-input-line bg-surface ${btnSize} font-semibold text-ink hover:bg-mist disabled:opacity-50`}
         >
           {reservePending && <SpinnerIcon />}
           Anonimowo
@@ -1659,7 +1659,7 @@ function ReservationControls({
             buyAction(fd());
           }}
           disabled={busy}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-accent/90 disabled:bg-sage-150 disabled:text-accent-deep"
+          className={`inline-flex items-center gap-1.5 rounded-lg bg-accent ${btnSize} font-semibold text-white hover:bg-accent/90 disabled:bg-sage-150 disabled:text-accent-deep`}
         >
           {buyPending ? <SpinnerIcon /> : <CheckIcon />}
           Kupiony
@@ -1668,7 +1668,7 @@ function ReservationControls({
           <button
             type="button"
             onClick={onOpenChat}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-input-line bg-surface px-3 py-1.5 text-[13px] font-semibold text-ink hover:bg-mist"
+            className={`inline-flex items-center gap-1.5 rounded-lg border border-input-line bg-surface ${btnSize} font-semibold text-ink hover:bg-mist`}
           >
             <ChatIcon />
             Czat
@@ -1682,7 +1682,7 @@ function ReservationControls({
             cancelAction(fd());
           }}
           disabled={busy}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-input-line bg-surface px-3 py-1.5 text-[13px] font-semibold text-ink hover:bg-mist disabled:opacity-50"
+          className={`inline-flex items-center gap-1.5 rounded-lg border border-input-line bg-surface ${btnSize} font-semibold text-ink hover:bg-mist disabled:opacity-50`}
         >
           {cancelPending ? (
             <SpinnerIcon />
@@ -1714,7 +1714,7 @@ function ReservationControls({
           <button
             type="button"
             onClick={onOpenChat}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-input-line bg-surface px-3 py-1.5 text-[13px] font-semibold text-ink hover:bg-mist"
+            className={`inline-flex items-center gap-1.5 rounded-lg border border-input-line bg-surface ${btnSize} font-semibold text-ink hover:bg-mist`}
           >
             <ChatIcon />
             Czat
@@ -1728,7 +1728,7 @@ function ReservationControls({
             unbuyAction(fd());
           }}
           disabled={busy}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-input-line bg-surface px-3 py-1.5 text-[13px] font-semibold text-ink hover:bg-mist disabled:opacity-50"
+          className={`inline-flex items-center gap-1.5 rounded-lg border border-input-line bg-surface ${btnSize} font-semibold text-ink hover:bg-mist disabled:opacity-50`}
         >
           {unbuyPending && <SpinnerIcon />}
           Cofnij
@@ -2016,6 +2016,9 @@ function ZrutkaControls({
 }) {
   const z = wish.zrutka;
   const isDesktop = useMediaQuery("(min-width: 768px)");
+  const btnSize = narrow
+    ? "px-2 py-1 text-xs"
+    : "px-2 py-1 text-xs md:px-3 md:py-1.5 md:text-[13px]";
   const [dialog, setDialog] = useState<"create" | "join" | "share" | null>(
     null
   );
@@ -2029,7 +2032,7 @@ function ZrutkaControls({
     dialog === "create"
       ? "Utwórz zrzutkę"
       : dialog === "join"
-        ? "Dołącz do zrzutki"
+        ? "Dorzuć się"
         : "Zmień swój udział";
 
   const dialogBody =
@@ -2045,7 +2048,7 @@ function ZrutkaControls({
     <span
       className={
         z
-          ? narrow
+          ? narrow || !isDesktop
             ? "flex w-full flex-col gap-1.5"
             : "flex w-full flex-col gap-1.5 md:w-auto md:flex-row md:items-center md:gap-3"
           : "flex items-center gap-2"
@@ -2053,80 +2056,61 @@ function ZrutkaControls({
       onClick={(e) => e.stopPropagation()}
     >
       {z && <ZrutkaProgress z={z} narrow={narrow} />}
-      {!z && !isParent && !wish.reservation && (
-        <button
-          type="button"
-          onClick={() => setDialog("create")}
-          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-input-line bg-surface px-3 py-1.5 text-[13px] font-semibold text-ink hover:bg-mist"
-        >
-          {narrow ? (
-            <span>Utwórz</span>
-          ) : (
-            <>
-              <span className="md:hidden">Utwórz</span>
-              <span className="hidden md:inline">Utwórz zrzutkę</span>
-            </>
-          )}
-        </button>
-      )}
-      {z && !isParent && !z.isMine && (
-        <button
-          type="button"
-          onClick={() => setDialog("join")}
-          className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-accent/90"
-        >
-          {narrow ? (
-            <span>Dołącz</span>
-          ) : (
-            <>
-              <span className="md:hidden">Dołącz</span>
-              <span className="hidden md:inline">Dołącz do zrzutki</span>
-            </>
-          )}
-        </button>
-      )}
-      {z && !isParent && z.isMine && (
-        <button
-          type="button"
-          onClick={() => setDialog("share")}
-          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-input-line bg-surface px-3 py-1.5 text-[13px] font-semibold text-ink hover:bg-mist"
-        >
-          {narrow ? (
-            <span>Zmień udział</span>
-          ) : (
-            <>
-              <span className="md:hidden">Zmień udział</span>
-              <span className="hidden md:inline">Zmień swój udział</span>
-            </>
-          )}
-        </button>
-      )}
-      {z && !isParent && z.isCreator && (
-        <button
-          type="button"
-          disabled={closePending}
-          onClick={() =>
-            setCloseConfirm({
-              message:
-                "Zakończyć zrzutkę? Życzenie wróci do puli prezentów.",
-              confirmLabel: "Zakończ",
-              tone: "danger",
-              onConfirm: () => {
-                const fd = new FormData();
-                fd.set("zrutka_id", String(z.id));
-                closeAction(fd);
-              },
-            })
-          }
-          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-input-line bg-surface px-3 py-1.5 text-[13px] font-semibold text-danger hover:bg-danger-soft disabled:opacity-50"
-        >
-          {closePending && <SpinnerIcon />}
-          Zakończ zrzutkę
-        </button>
-      )}
-      {!closeState.ok && closeState.error && (
-        <span className="text-[13px] text-red-600">{closeState.error}</span>
-      )}
+      <span className="flex flex-wrap items-center justify-end gap-2">
+        {!z && !isParent && !wish.reservation && (
+          <button
+            type="button"
+            onClick={() => setDialog("create")}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-lg border border-input-line bg-surface ${btnSize} font-semibold text-ink hover:bg-mist`}
+          >
+            Zrzutka
+          </button>
+        )}
+        {z && !isParent && !z.isMine && (
+          <button
+            type="button"
+            onClick={() => setDialog("join")}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-lg bg-accent ${btnSize} font-semibold text-white hover:bg-accent/90`}
+          >
+            Dorzuć się
+          </button>
+        )}
+        {z && !isParent && z.isMine && (
+          <button
+            type="button"
+            onClick={() => setDialog("share")}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-lg border border-input-line bg-surface ${btnSize} font-semibold text-ink hover:bg-mist`}
+          >
+            Zmień udział
+          </button>
+        )}
+        {z && !isParent && z.isCreator && (
+          <button
+            type="button"
+            disabled={closePending}
+            onClick={() =>
+              setCloseConfirm({
+                message:
+                  "Zakończyć zrzutkę? Życzenie wróci do puli prezentów.",
+                confirmLabel: "Zakończ",
+                tone: "danger",
+                onConfirm: () => {
+                  const fd = new FormData();
+                  fd.set("zrutka_id", String(z.id));
+                  closeAction(fd);
+                },
+              })
+            }
+            className={`inline-flex items-center justify-center gap-1.5 rounded-lg border border-input-line bg-surface ${btnSize} font-semibold text-danger hover:bg-danger-soft disabled:opacity-50`}
+          >
+            {closePending && <SpinnerIcon />}
+            Zakończ zrzutkę
+          </button>
+        )}
+        {!closeState.ok && closeState.error && (
+          <span className="text-[13px] text-red-600">{closeState.error}</span>
+        )}
+      </span>
       {!isDesktop && dialog && (
         <BottomSheet
           open
