@@ -2050,11 +2050,7 @@ function ZrutkaControls({
       onClick={(e) => e.stopPropagation()}
     >
       {z && <ZrutkaProgress z={z} narrow={narrow} />}
-      <span
-        className={`flex flex-wrap items-center gap-2 ${
-          showLinkInRow ? "justify-between" : "justify-end"
-        }`}
-      >
+      <span className="flex flex-wrap items-center justify-end gap-2">
         {showLinkInRow && (
           <a
             href={wish.link ?? undefined}
