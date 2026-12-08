@@ -1307,10 +1307,10 @@ function WishCard({
   const showPill = r != null && !r.isMine;
   const showControls = !isParent && !(r && !r.isMine) && z == null;
   const showZrutka = z != null || (!isParent && !wish.reservation);
-  const showLeft = wish.price != null || wish.link != null;
-  const hasActionRow = showLeft || showPill || showControls || showZrutka;
   const zInline = showZrutka && (z == null || (isDesktop && !narrow));
   const zBlock = showZrutka && z != null && (!isDesktop || narrow);
+  const showLeft = wish.price != null || (wish.link != null && !zBlock);
+  const hasActionRow = showLeft || showPill || showControls || showZrutka;
   return (
     <li
       ref={liRef}
@@ -1384,7 +1384,7 @@ function WishCard({
           {showLeft && (
             <div className="flex min-w-0 flex-wrap items-center gap-1.5">
               <WishPrice price={wish.price} purchased={purchased} />
-              {wish.link && (
+              {wish.link != null && !zBlock && (
                 <>
                   {wish.price != null && (
                     <span className="shrink-0 text-[13px] text-muted">·</span>
@@ -1396,14 +1396,7 @@ function WishCard({
                     onClick={(e) => e.stopPropagation()}
                     className="inline-flex w-fit items-center gap-1.5 text-[13px] font-medium text-[#4a5c50] transition-colors duration-150 hover:text-ink dark:text-muted"
                   >
-                    {narrow ? (
-                      <span>Zobacz na stronie</span>
-                    ) : (
-                      <>
-                        <span className="md:hidden">Zobacz</span>
-                        <span className="hidden md:inline">Zobacz na stronie</span>
-                      </>
-                    )}
+                    <span>Zobacz</span>
                     <ExternalLinkIcon />
                   </a>
                 </>
@@ -2019,6 +2012,7 @@ function ZrutkaControls({
   const btnSize = narrow
     ? "px-2 py-1 text-xs"
     : "px-2 py-1 text-xs md:px-3 md:py-1.5 md:text-[13px]";
+  const showLinkInRow = z != null && wish.link != null && (narrow || !isDesktop);
   const [dialog, setDialog] = useState<"create" | "join" | "share" | null>(
     null
   );
@@ -2056,7 +2050,23 @@ function ZrutkaControls({
       onClick={(e) => e.stopPropagation()}
     >
       {z && <ZrutkaProgress z={z} narrow={narrow} />}
-      <span className="flex flex-wrap items-center justify-end gap-2">
+      <span
+        className={`flex flex-wrap items-center gap-2 ${
+          showLinkInRow ? "justify-between" : "justify-end"
+        }`}
+      >
+        {showLinkInRow && (
+          <a
+            href={wish.link ?? undefined}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => e.stopPropagation()}
+            className="inline-flex w-fit items-center gap-1.5 text-[13px] font-medium text-[#4a5c50] transition-colors duration-150 hover:text-ink dark:text-muted"
+          >
+            <span>Zobacz</span>
+            <ExternalLinkIcon />
+          </a>
+        )}
         {!z && !isParent && !wish.reservation && (
           <button
             type="button"
