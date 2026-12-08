@@ -2067,56 +2067,58 @@ function ZrutkaControls({
             <ExternalLinkIcon />
           </a>
         )}
-        {!z && !isParent && !wish.reservation && (
-          <button
-            type="button"
-            onClick={() => setDialog("create")}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-lg border border-input-line bg-surface ${btnSize} font-semibold text-ink hover:bg-mist`}
-          >
-            Zrzutka
-          </button>
-        )}
-        {z && !isParent && !z.isMine && (
-          <button
-            type="button"
-            onClick={() => setDialog("join")}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-lg bg-accent ${btnSize} font-semibold text-white hover:bg-accent/90`}
-          >
-            Dorzuć się
-          </button>
-        )}
-        {z && !isParent && z.isMine && (
-          <button
-            type="button"
-            onClick={() => setDialog("share")}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-lg border border-input-line bg-surface ${btnSize} font-semibold text-ink hover:bg-mist`}
-          >
-            Zmień udział
-          </button>
-        )}
-        {z && !isParent && z.isCreator && (
-          <button
-            type="button"
-            disabled={closePending}
-            onClick={() =>
-              setCloseConfirm({
-                message:
-                  "Zakończyć zrzutkę? Życzenie wróci do puli prezentów.",
-                confirmLabel: "Zakończ",
-                tone: "danger",
-                onConfirm: () => {
-                  const fd = new FormData();
-                  fd.set("zrutka_id", String(z.id));
-                  closeAction(fd);
-                },
-              })
-            }
-            className={`inline-flex items-center justify-center gap-1.5 rounded-lg border border-input-line bg-surface ${btnSize} font-semibold text-danger hover:bg-danger-soft disabled:opacity-50`}
-          >
-            {closePending && <SpinnerIcon />}
-            Zakończ zrzutkę
-          </button>
-        )}
+        <span className="flex items-center">
+          {!z && !isParent && !wish.reservation && (
+            <button
+              type="button"
+              onClick={() => setDialog("create")}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg border border-input-line bg-surface ${btnSize} font-semibold text-ink hover:bg-mist`}
+            >
+              Zrzutka
+            </button>
+          )}
+          {z && !isParent && !z.isMine && (
+            <button
+              type="button"
+              onClick={() => setDialog("join")}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg bg-accent ${btnSize} font-semibold text-white hover:bg-accent/90`}
+            >
+              Dorzuć się
+            </button>
+          )}
+          {z && !isParent && z.isMine && (
+            <button
+              type="button"
+              onClick={() => setDialog("share")}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg border border-input-line bg-surface ${btnSize} font-semibold text-ink hover:bg-mist`}
+            >
+              Zmień udział
+            </button>
+          )}
+          {z && !isParent && z.isCreator && (
+            <button
+              type="button"
+              disabled={closePending}
+              onClick={() =>
+                setCloseConfirm({
+                  message:
+                    "Zakończyć zrzutkę? Życzenie wróci do puli prezentów.",
+                  confirmLabel: "Zakończ",
+                  tone: "danger",
+                  onConfirm: () => {
+                    const fd = new FormData();
+                    fd.set("zrutka_id", String(z.id));
+                    closeAction(fd);
+                  },
+                })
+              }
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg border border-input-line bg-surface ${btnSize} font-semibold text-danger hover:bg-danger-soft disabled:opacity-50`}
+            >
+              {closePending && <SpinnerIcon />}
+              Zakończ zrzutkę
+            </button>
+          )}
+        </span>
         {!closeState.ok && closeState.error && (
           <span className="text-[13px] text-red-600">{closeState.error}</span>
         )}
