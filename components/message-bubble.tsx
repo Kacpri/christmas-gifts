@@ -95,6 +95,55 @@ function renderMessageText(text: string) {
 
 export type MessageStatus = "sent" | "delivered" | "read";
 
+function TimeTicks({
+  isOwn,
+  status,
+  createdAt,
+  editedAt,
+  variant,
+}: {
+  isOwn: boolean;
+  status?: MessageStatus;
+  createdAt: string;
+  editedAt: string | null;
+  variant: "inline" | "below";
+}) {
+  const label =
+    status === "sent"
+      ? "Wysłana"
+      : status === "delivered"
+        ? "Dostarczona"
+        : "Odczytana";
+  return (
+    <span
+      suppressHydrationWarning
+      className={
+        variant === "inline"
+          ? `ml-1.5 whitespace-nowrap text-xs tabular-nums ${
+              isOwn ? "text-white/80" : "text-[var(--chat-time)]"
+            }`
+          : `text-xs tabular-nums ${
+              isOwn ? "text-white/80" : "text-[var(--chat-time)]"
+            }`
+      }
+    >
+      {isOwn && status && (
+        <span
+          title={label}
+          aria-label={label}
+          className={`mr-1 inline-flex ${
+            status === "read" ? "text-sky-300" : "text-white/70"
+          }`}
+        >
+          <TicksIcon double={status !== "sent"} />
+        </span>
+      )}
+      {timeOf(createdAt)}
+      {editedAt ? " · edytowano" : ""}
+    </span>
+  );
+}
+
 function MessageBubbleBase({
   message,
   isOwn,
@@ -105,6 +154,9 @@ function MessageBubbleBase({
   onReply,
   onQuoteClick,
   status,
+  showTime = true,
+  showName = true,
+  hasTail = true,
 }: {
   message: ChatMessage;
   isOwn: boolean;
@@ -118,6 +170,9 @@ function MessageBubbleBase({
   onReply?: (message: ChatMessage) => void;
   onQuoteClick?: (messageId: number) => void;
   status?: MessageStatus;
+  showTime?: boolean;
+  showName?: boolean;
+  hasTail?: boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const [editValue, setEditValue] = useState("");
@@ -153,17 +208,20 @@ function MessageBubbleBase({
         setPicker(null);
       }
     };
-    const onScroll = () => {
-      setMenu(null);
-      setPicker(null);
-    };
     window.addEventListener("keydown", onKey);
-    window.addEventListener("scroll", onScroll, true);
     return () => {
       window.removeEventListener("keydown", onKey);
-      window.removeEventListener("scroll", onScroll, true);
     };
   }, [menu, picker]);
+
+  useEffect(() => {
+    if (!picker) return;
+    const onScroll = () => setPicker(null);
+    window.addEventListener("scroll", onScroll, true);
+    return () => {
+      window.removeEventListener("scroll", onScroll, true);
+    };
+  }, [picker]);
 
   const canMenu = isOwn && !message.deleted && !editing;
 
@@ -178,16 +236,24 @@ function MessageBubbleBase({
               : ""
         }`}
       >
-      {!isOwn && !message.deleted && !editing && message.senderName && (
-        <p className="mb-1 px-1.5 text-[11px] font-semibold leading-4 text-[#4a5c50] dark:text-muted">
-          {message.senderName}
-        </p>
-      )}
+      {!isOwn &&
+        showName &&
+        !message.deleted &&
+        !editing &&
+        message.senderName && (
+          <p className="mb-1 px-1.5 text-[11px] font-semibold leading-4 text-[#4a5c50] dark:text-muted">
+            {message.senderName}
+          </p>
+        )}
       <div
-        className={`group w-full select-none px-[14px] pt-2.5 pb-2 ${
+        className={`group w-full select-none px-3 pt-1.5 pb-1.5 ${
           isOwn
-            ? "rounded-[16px_16px_6px_16px] bg-accent text-white"
-            : "rounded-[16px_16px_16px_6px] border border-[var(--chat-bubble-border)] bg-surface"
+            ? `bg-accent text-white ${
+                hasTail ? "rounded-[16px_16px_6px_16px]" : "rounded-[16px]"
+              }`
+            : `border border-[var(--chat-bubble-border)] bg-surface ${
+                hasTail ? "rounded-[16px_16px_16px_6px]" : "rounded-[16px]"
+              }`
         }`}
         onContextMenu={
           canMenu
@@ -327,11 +393,30 @@ function MessageBubbleBase({
                 />
               </button>
             )}
-            {message.text && (
+            {message.text ? (
               <p className="whitespace-pre-wrap break-words text-[15px] leading-5">
                 {renderMessageText(message.text)}
+                {showTime && (
+                  <TimeTicks
+                    isOwn={isOwn}
+                    status={status}
+                    createdAt={message.createdAt}
+                    editedAt={message.editedAt}
+                    variant="inline"
+                  />
+                )}
               </p>
-            )}
+            ) : showTime ? (
+              <p className="mt-1 flex items-center justify-end">
+                <TimeTicks
+                  isOwn={isOwn}
+                  status={status}
+                  createdAt={message.createdAt}
+                  editedAt={message.editedAt}
+                  variant="below"
+                />
+              </p>
+            ) : null}
             <div className="mt-1 flex items-center justify-end gap-1">
               {canMenu && (
                 <button
@@ -424,38 +509,6 @@ function MessageBubbleBase({
               >
                 <SmileyIcon />
               </button>
-              {isOwn && status && (
-                <span
-                  title={
-                    status === "sent"
-                      ? "Wysłana"
-                      : status === "delivered"
-                        ? "Dostarczona"
-                        : "Odczytana"
-                  }
-                  aria-label={
-                    status === "sent"
-                      ? "Wysłana"
-                      : status === "delivered"
-                        ? "Dostarczona"
-                        : "Odczytana"
-                  }
-                  className={`flex items-center ${
-                    status === "read" ? "text-sky-300" : "text-white/70"
-                  }`}
-                >
-                  <TicksIcon double={status !== "sent"} />
-                </span>
-              )}
-              <p
-                suppressHydrationWarning
-                className={`text-right text-xs tabular-nums ${
-                  isOwn ? "text-white/80" : "text-[var(--chat-time)]"
-                }`}
-              >
-                {timeOf(message.createdAt)}
-                {message.editedAt ? " · edytowano" : ""}
-              </p>
             </div>
           </>
         )}
@@ -493,7 +546,7 @@ function MessageBubbleBase({
         createPortal(
           <>
             <div
-              className="fixed inset-0 z-40"
+              className="fixed inset-0 z-[60]"
               onClick={() => setMenu(null)}
               onContextMenu={(e) => {
                 e.preventDefault();
@@ -501,7 +554,7 @@ function MessageBubbleBase({
               }}
             />
             <div
-              className="fixed z-50 min-w-28 overflow-hidden rounded-lg border border-line bg-surface py-1 text-sm shadow-lg"
+              className="fixed z-[70] min-w-28 overflow-hidden rounded-lg border border-line bg-surface py-1 text-sm shadow-lg"
               style={{
                 left: Math.max(8, Math.min(menu.x, window.innerWidth - 128)),
                 top: Math.max(8, Math.min(menu.y, window.innerHeight - 96)),
@@ -547,7 +600,7 @@ function MessageBubbleBase({
         createPortal(
           <>
             <div
-              className="fixed inset-0 z-40"
+              className="fixed inset-0 z-[60]"
               onClick={() => setPicker(null)}
               onContextMenu={(e) => {
                 e.preventDefault();
@@ -555,7 +608,7 @@ function MessageBubbleBase({
               }}
             />
             <div
-              className="fixed z-50 flex gap-0.5 rounded-full border border-line bg-surface p-1 shadow-lg"
+              className="fixed z-[70] flex gap-0.5 rounded-full border border-line bg-surface p-1 shadow-lg"
               style={{ left: picker.left, top: picker.top }}
             >
               {REACTION_EMOJIS.map((e) => (

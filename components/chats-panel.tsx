@@ -2,8 +2,10 @@
 
 import {
   Fragment,
+  forwardRef,
   useCallback,
   useEffect,
+  useImperativeHandle,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -222,6 +224,8 @@ const FILTER_TAGS: ("all" | Tag)[] = [
   "zrzutka",
 ];
 
+const GROUP_GAP_MS = 60_000;
+
 function tagBgClass(tag: Tag) {
   if (tag === "z listy") return "bg-sage-200";
   if (tag === "tematyczny") return "bg-honey-200";
@@ -340,18 +344,32 @@ function AnonBadge({ iconOnly = false }: { iconOnly?: boolean }) {
   );
 }
 
-function LotteryAvatar({ mystery, tag }: { mystery: boolean; tag: Tag }) {
+function LotteryAvatar({
+  mystery,
+  tag,
+  size = 48,
+}: {
+  mystery: boolean;
+  tag: Tag;
+  size?: number;
+}) {
   return (
     <span
       aria-hidden
-      className={`grid h-12 w-12 shrink-0 place-items-center rounded-full ${tagBgClass(tag)} ${tagTextClass(tag)}`}
+      className={`grid shrink-0 place-items-center rounded-full ${tagBgClass(tag)} ${tagTextClass(tag)}`}
+      style={{ width: size, height: size }}
     >
       {mystery ? (
-        <span className="text-2xl font-bold leading-none">?</span>
+        <span
+          className="font-bold leading-none"
+          style={{ fontSize: Math.round(size * 0.5) }}
+        >
+          ?
+        </span>
       ) : (
         <svg
-          width="24"
-          height="24"
+          width={Math.round(size * 0.5)}
+          height={Math.round(size * 0.5)}
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
@@ -369,15 +387,16 @@ function LotteryAvatar({ mystery, tag }: { mystery: boolean; tag: Tag }) {
   );
 }
 
-function ZrutkaAvatar() {
+function ZrutkaAvatar({ size = 48 }: { size?: number }) {
   return (
     <span
       aria-hidden
-      className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-cyan-100 text-cyan-700"
+      className="grid shrink-0 place-items-center rounded-full bg-cyan-100 text-cyan-700"
+      style={{ width: size, height: size }}
     >
       <svg
-        width="24"
-        height="24"
+        width={Math.round(size * 0.5)}
+        height={Math.round(size * 0.5)}
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
@@ -450,25 +469,6 @@ function ImageIcon() {
   );
 }
 
-function PlusIcon() {
-  return (
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-    >
-      <path d="M12 5v14" />
-      <path d="M5 12h14" />
-    </svg>
-  );
-}
-
 function ArrowLeftIcon() {
   return (
     <svg
@@ -531,22 +531,11 @@ function saveDraft(me: string, key: string, text: string) {
   }
 }
 
-export function ChatsPanel({
-  me,
-  threads,
-  lotteryDone,
-  lateJoiner,
-  collapsed,
-  participants,
-  dmThreads,
-  anonThreads,
-  childThreads,
-  zrutkaThreads,
-  kids,
-  openChildRequest,
-  onOpenChildHandled,
-  onUnreadChange,
-}: {
+export type ChatsPanelHandle = {
+  openNewChat: () => void;
+};
+
+type ChatsPanelProps = {
   me: string;
   threads: Thread[];
   lotteryDone: boolean;
@@ -561,7 +550,28 @@ export function ChatsPanel({
   openChildRequest?: { childId: number } | null;
   onOpenChildHandled?: () => void;
   onUnreadChange?: (total: number) => void;
-}) {
+};
+
+export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
+  function ChatsPanel(
+    {
+      me,
+      threads,
+      lotteryDone,
+      lateJoiner,
+      collapsed,
+      participants,
+      dmThreads,
+      anonThreads,
+      childThreads,
+      zrutkaThreads,
+      kids,
+      openChildRequest,
+      onOpenChildHandled,
+      onUnreadChange,
+    },
+    ref
+  ) {
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [lotteryMsgs, setLotteryMsgs] = useState<
     Record<string, ChatMessage[]>
@@ -664,6 +674,18 @@ export function ChatsPanel({
   const isDesktop = useMediaQuery("(min-width: 768px)");
   const useMobileLayout = !isDesktop;
   const boxRef = useRef<HTMLDivElement>(null);
+  const composerRef = useRef<HTMLTextAreaElement>(null);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      openNewChat: () => {
+        setPickerMode("dm");
+        setPickerOpen(true);
+      },
+    }),
+    []
+  );
   const loadOlderAnchorRef = useRef<{ top: number; height: number } | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const chipsRef = useRef<HTMLDivElement>(null);
@@ -2443,6 +2465,17 @@ export function ChatsPanel({
     setValue(selectedKey ? loadDraft(me, selectedKey) : "");
   }, [selectedKey, me]);
 
+  useLayoutEffect(() => {
+    const el = composerRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight + 2, 120)}px`;
+  }, [value, selectedKey]);
+
+  useEffect(() => {
+    if (isDesktop && selectedKey) composerRef.current?.focus();
+  }, [selectedKey, isDesktop]);
+
   useEffect(() => setDraftsReady(true), []);
 
   function loadOlder() {
@@ -3033,19 +3066,37 @@ export function ChatsPanel({
     }
   }
 
+  let headerSubtitle = "";
+  if (selectedItem?.kind === "lottery" && selectedItem.name === "Tajemniczy Mikołaj") {
+    headerSubtitle = "Ta osoba kupuje Ci prezent. Nie wiesz, kim jest.";
+  } else if (selectedItem?.kind === "anon") {
+    headerSubtitle = selectedItem.isAnonSender
+      ? "Piszesz anonimowo — ta osoba nie widzi, kim jesteś."
+      : "Nie wiesz, kim jest ta osoba.";
+  } else if (selectedItem?.kind === "child") {
+    headerSubtitle = selectedItem.isOpener
+      ? `Piszesz do rodziców ${declineName(firstWord(selectedItem.name), "gen")}.`
+      : selectedItem.isAnon
+        ? "Nie wiesz, kim jest ta osoba."
+        : `Piszesz z ${selectedItem.name}.`;
+  } else if (selectedItem?.kind === "zrutka") {
+    headerSubtitle =
+      selectedItem.status === "closed"
+        ? "Zrzutka została zakończona — czat tylko do odczytu."
+        : "Czat uczestników zrzutki.";
+  }
+
   return (
-    <div
-      className={`flex flex-col gap-3 ${useMobileLayout ? "min-h-0 flex-1" : ""}`}
-    >
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
       <div
-        className={`mt-3 flex flex-col gap-4 ${
-          useMobileLayout ? "min-h-0 flex-1" : "flex-row"
+        className={`mt-3 flex min-h-0 flex-1 flex-col gap-4 ${
+          useMobileLayout ? "" : "flex-row"
         }`}
       >
         {(!useMobileLayout || !selectedItem) && (
         <div
           className={`flex flex-col gap-3 ${
-            useMobileLayout ? "min-h-0 flex-1" : "h-[480px] min-w-0 flex-1 pb-3"
+            useMobileLayout ? "min-h-0 flex-1" : "min-h-0 min-w-0 flex-1 pb-3"
           }`}
         >
           <div className="relative">
@@ -3124,27 +3175,28 @@ export function ChatsPanel({
                             )
                 }
                 aria-current={selectedKey === item.key}
-                className={`flex w-full shrink-0 items-center gap-2.5 rounded-[14px] border p-3 px-3.5 text-left transition-colors ${
+                className={`flex h-16 w-full shrink-0 items-center gap-2.5 rounded-[14px] border px-3.5 text-left transition-colors ${
                   selectedKey === item.key
                     ? "border-[#b9d4c1] bg-[#e3efe7] shadow-[inset_3px_0_0_#14532d] dark:border-line dark:bg-sage-100 dark:shadow-[inset_3px_0_0_var(--color-accent)]"
                     : "border-[#dfe9e2] bg-surface hover:bg-sage-50 dark:border-line"
                 }`}
               >
                 {item.kind === "zrutka" ? (
-                  <ZrutkaAvatar />
+                  <ZrutkaAvatar size={44} />
                 ) : item.kind === "dm" ||
                   item.kind === "anon" ||
                   item.kind === "child" ? (
                   <Avatar
                     name={item.name}
                     src={item.avatarUrl ?? null}
-                    size={48}
+                    size={44}
                     online={item.online ?? false}
                   />
                 ) : (
                   <LotteryAvatar
                     mystery={item.draweeId === me && item.drawerId !== me}
                     tag={item.tag ?? "z listy"}
+                    size={44}
                   />
                 )}
                 <span className="flex min-w-0 flex-1 flex-col">
@@ -3232,96 +3284,98 @@ export function ChatsPanel({
               />
             )}
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              setPickerMode("dm");
-              setPickerOpen(true);
-            }}
-            className="flex h-[54px] w-full items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-[#14532d] bg-surface text-base font-semibold text-[#14532d] hover:bg-mist dark:border-accent dark:text-accent"
-          >
-            <PlusIcon />
-            Nowy czat
-          </button>
         </div>
         )}
 
         {(!useMobileLayout || selectedItem) && (
-        <div
-          className={`flex min-w-0 flex-1 flex-col gap-3 pb-3 ${
-            useMobileLayout ? "min-h-0" : "h-[480px]"
-          }`}
-        >
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 pb-3">
           {selectedItem ? (
             <>
-              <div className="flex min-h-11 flex-col justify-center gap-0.5 px-1">
-                <div className="flex items-center gap-2">
-                  {useMobileLayout && (
-                    <button
-                      type="button"
-                      onClick={() => setSelectedKey(null)}
-                      aria-label="Wróć do listy czatów"
-                      className="-ml-2 flex h-11 shrink-0 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-muted hover:bg-mist"
-                    >
-                      <ArrowLeftIcon />
-                      Wróć
-                    </button>
-                  )}
-                  <span className="min-w-0 truncate text-xl font-bold text-[#0f3d24] dark:text-[#7cc99a]">
-                    {selectedItem.name}
-                  </span>
-                  <span
-                    className={`flex shrink-0 items-center ${
-                      isDesktop ? "gap-2" : "gap-0.5"
-                    }`}
+              <div className="flex items-center gap-2.5 px-1 py-1.5">
+                {useMobileLayout && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedKey(null)}
+                    aria-label="Wróć do listy czatów"
+                    className="-ml-2 flex h-11 shrink-0 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-muted hover:bg-mist"
                   >
-                    {(selectedItem.kind === "child" && selectedItem.isAnon) ||
-                    (selectedItem.kind === "lottery" &&
-                      selectedItem.drawerId === me) ? (
-                      <AnonBadge iconOnly={!isDesktop} />
-                    ) : null}
-                    {selectedItem.tag ? (
-                      <TagPill tag={selectedItem.tag} iconOnly={!isDesktop} />
-                    ) : null}
-                  </span>
-                </div>
-                {selectedItem.kind === "lottery" &&
-                  selectedItem.name === "Tajemniczy Mikołaj" && (
-                    <p className="text-sm text-[var(--chat-header-sub)]">
-                      Ta osoba kupuje Ci prezent. Nie wiesz, kim jest.
+                    <ArrowLeftIcon />
+                    Wróć
+                  </button>
+                )}
+                {selectedItem.kind === "dm" ? (
+                  <Avatar
+                    name={selectedItem.name}
+                    src={
+                      dmThreads.find((x) => x.peerId === selectedItem.peerId)
+                        ?.avatarUrl ?? null
+                    }
+                    size={40}
+                    online={onlineSet.has(selectedItem.peerId)}
+                  />
+                ) : selectedItem.kind === "anon" ? (
+                  <Avatar
+                    name={selectedItem.name}
+                    src={
+                      anonThreads.find(
+                        (x) => x.conversationId === selectedItem.conversationId
+                      )?.peerAvatarUrl ?? null
+                    }
+                    size={40}
+                  />
+                ) : selectedItem.kind === "child" ? (
+                  <Avatar
+                    name={selectedItem.name}
+                    src={
+                      childThreads.find(
+                        (x) => x.conversationId === selectedItem.conversationId
+                      )?.peerAvatarUrl ?? null
+                    }
+                    size={40}
+                  />
+                ) : selectedItem.kind === "zrutka" ? (
+                  <ZrutkaAvatar size={40} />
+                ) : (
+                  <LotteryAvatar
+                    mystery={
+                      selectedItem.draweeId === me &&
+                      selectedItem.drawerId !== me
+                    }
+                    tag={selectedItem.tag ?? "z listy"}
+                    size={40}
+                  />
+                )}
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="min-w-0 truncate text-base font-bold text-[#0f3d24] dark:text-[#7cc99a]">
+                      {selectedItem.name}
+                    </span>
+                    <span
+                      className={`flex shrink-0 items-center ${
+                        isDesktop ? "gap-2" : "gap-0.5"
+                      }`}
+                    >
+                      {(selectedItem.kind === "child" && selectedItem.isAnon) ||
+                      (selectedItem.kind === "lottery" &&
+                        selectedItem.drawerId === me) ? (
+                        <AnonBadge iconOnly={!isDesktop} />
+                      ) : null}
+                      {selectedItem.tag ? (
+                        <TagPill tag={selectedItem.tag} iconOnly={!isDesktop} />
+                      ) : null}
+                    </span>
+                  </div>
+                  {presenceText && (
+                    <p className="truncate text-sm text-[var(--chat-header-sub)]">
+                      {presenceText}
                     </p>
                   )}
-                {selectedItem.kind === "anon" && (
-                  <p className="text-sm text-[var(--chat-header-sub)]">
-                    {selectedItem.isAnonSender
-                      ? "Piszesz anonimowo — ta osoba nie widzi, kim jesteś."
-                      : "Nie wiesz, kim jest ta osoba."}
-                  </p>
-                )}
-                {selectedItem.kind === "child" && (
-                  <p className="text-sm text-[var(--chat-header-sub)]">
-                    {selectedItem.isOpener
-                      ? `Piszesz do rodziców ${declineName(
-                          firstWord(selectedItem.name),
-                          "gen"
-                        )}.`
-                      : selectedItem.isAnon
-                        ? "Nie wiesz, kim jest ta osoba."
-                        : `Piszesz z ${selectedItem.name}.`}
-                  </p>
-                )}
-                {selectedItem.kind === "zrutka" && (
-                  <p className="text-sm text-[var(--chat-header-sub)]">
-                    {selectedItem.status === "closed"
-                      ? "Zrzutka została zakończona — czat tylko do odczytu."
-                      : "Czat uczestników zrzutki."}
-                  </p>
-                )}
-                {presenceText && (
-                  <p className="text-sm text-[var(--chat-header-sub)]">
-                    {presenceText}
-                  </p>
-                )}
+                  {headerSubtitle && (
+                    <p className="truncate text-sm text-[var(--chat-header-sub)]">
+                      {headerSubtitle}
+                    </p>
+                  )}
+                </div>
               </div>
               <div className="relative min-h-0 flex-1">
                 <div
@@ -3345,8 +3399,21 @@ export function ChatsPanel({
                   )}
                 {visibleMsgs.map((m, i) => {
                   const prev = visibleMsgs[i - 1];
+                  const next = visibleMsgs[i + 1];
                   const sameDay =
                     prev != null && dayKey(prev.createdAt) === dayKey(m.createdAt);
+                  const inGroup =
+                    prev != null &&
+                    sameDay &&
+                    prev.senderId === m.senderId &&
+                    Date.parse(m.createdAt) - Date.parse(prev.createdAt) <=
+                      GROUP_GAP_MS;
+                  const nextInGroup =
+                    next != null &&
+                    dayKey(next.createdAt) === dayKey(m.createdAt) &&
+                    next.senderId === m.senderId &&
+                    Date.parse(next.createdAt) - Date.parse(m.createdAt) <=
+                      GROUP_GAP_MS;
                   return (
                     <Fragment key={m.id}>
                       {(!prev || !sameDay) && (
@@ -3360,19 +3427,16 @@ export function ChatsPanel({
                         onReply={handleReply}
                         className={`flex ${
                           m.senderId === me ? "justify-end" : "justify-start"
-                        } ${
-                          prev && sameDay
-                            ? prev.senderId === m.senderId
-                              ? "mt-2"
-                              : "mt-3"
-                            : ""
-                        }`}
+                        } ${inGroup ? "mt-0.5" : prev ? "mt-3" : ""}`}
                       >
                         <MessageBubble
                           message={m}
                           isOwn={m.senderId === me}
                           meId={me}
                           status={msgStatus(m)}
+                          showTime={!nextInGroup}
+                          showName={!inGroup}
+                          hasTail={!nextInGroup}
                           onToggleReaction={handleToggleReaction}
                           onReply={handleReply}
                           onQuoteClick={handleQuoteClick}
@@ -3499,7 +3563,7 @@ export function ChatsPanel({
                 {!isAnon && photo.error && (
                   <p className="text-sm text-red-600">{photo.error}</p>
                 )}
-                <div className="flex gap-3">
+                <div className="flex items-end gap-3">
                 {isAnon ? (
                   <input
                     type="hidden"
@@ -3557,17 +3621,30 @@ export function ChatsPanel({
                     onChange={(e) => photo.pick(e.target.files?.[0] ?? null)}
                   />
                 )}
-                <input
+                <textarea
+                  ref={composerRef}
                   name="text"
                   value={value}
                   onChange={(e) => {
                     setValue(e.target.value);
                     if (selectedKey) saveDraft(me, selectedKey, e.target.value);
                   }}
+                  onKeyDown={(e) => {
+                    if (
+                      e.key === "Enter" &&
+                      !e.shiftKey &&
+                      !e.nativeEvent.isComposing &&
+                      e.keyCode !== 229
+                    ) {
+                      e.preventDefault();
+                      e.currentTarget.form?.requestSubmit();
+                    }
+                  }}
+                  rows={1}
                   maxLength={500}
                   placeholder="Napisz wiadomość…"
                   autoComplete="off"
-                  className="h-11 min-w-0 flex-1 rounded-xl border border-[var(--chat-composer-line)] bg-surface px-[18px] text-base text-ink placeholder:text-[var(--chat-placeholder)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14532d]"
+                  className="max-h-[120px] min-h-11 min-w-0 flex-1 resize-none overflow-y-auto rounded-xl border border-[var(--chat-composer-line)] bg-surface px-[18px] py-2.5 text-base leading-6 text-ink placeholder:text-[var(--chat-placeholder)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14532d]"
                 />
                 {!isAnon && (
                   <button
@@ -3704,4 +3781,5 @@ export function ChatsPanel({
       )}
     </div>
   );
-}
+  },
+);

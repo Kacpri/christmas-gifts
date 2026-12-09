@@ -46,6 +46,7 @@ import {
 import {
   ChatsPanel,
   type AnonDmThread,
+  type ChatsPanelHandle,
   type ChildChatThread,
   type ChildPickerItem,
   type DmParticipant,
@@ -1412,6 +1413,7 @@ export function Dashboard({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
+  const chatsPanelRef = useRef<ChatsPanelHandle>(null);
   const [chatUnread, setChatUnread] = useState(() =>
     chats.threads.reduce((sum, t) => sum + t.unread, 0)
   );
@@ -2286,7 +2288,7 @@ export function Dashboard({
               role="dialog"
               aria-modal="true"
               aria-label="Czaty"
-              className={`relative flex w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl bg-surface shadow-[0_8px_24px_rgba(0,0,0,0.35)] transition-[opacity,visibility] duration-200 ease-out motion-reduce:transition-none h-[calc(100dvh_-_var(--chat-kb,0px))] sm:h-auto sm:max-h-[calc(100dvh-2rem)] sm:rounded-2xl ${chatOpen ? "visible opacity-100" : "invisible opacity-0"}`}
+              className={`relative flex w-full flex-col overflow-hidden rounded-t-2xl bg-surface shadow-[0_8px_24px_rgba(0,0,0,0.35)] transition-[opacity,visibility] duration-200 ease-out motion-reduce:transition-none h-[calc(100dvh_-_var(--chat-kb,0px))] sm:h-[min(720px,86vh)] sm:w-[min(960px,92vw)] sm:rounded-2xl ${chatOpen ? "visible opacity-100" : "invisible opacity-0"}`}
               style={
                 {
                   "--chat-kb": `${chatKbPadding}px`,
@@ -2299,30 +2301,55 @@ export function Dashboard({
                   <ChatsIcon />
                   Czaty
                 </h2>
-                <button
-                  type="button"
-                  onClick={() => setChatOpen(false)}
-                  aria-label="Zamknij czaty"
-                  className="flex h-10 w-10 items-center justify-center rounded-lg text-muted transition-colors duration-150 hover:bg-mist hover:text-ink"
-                >
-                  <svg
-                    width="20"
-                    height="20"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => chatsPanelRef.current?.openNewChat()}
+                    aria-label="Nowy czat"
+                    title="Nowy czat"
+                    className="flex h-10 w-10 items-center justify-center rounded-lg text-muted transition-colors duration-150 hover:bg-mist hover:text-ink"
                   >
-                    <path d="M18 6 6 18" />
-                    <path d="m6 6 12 12" />
-                  </svg>
-                </button>
+                    <svg
+                      width="20"
+                      height="20"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden
+                    >
+                      <path d="M12 5v14" />
+                      <path d="M5 12h14" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setChatOpen(false)}
+                    aria-label="Zamknij czaty"
+                    className="flex h-10 w-10 items-center justify-center rounded-lg text-muted transition-colors duration-150 hover:bg-mist hover:text-ink"
+                  >
+                    <svg
+                      width="20"
+                      height="20"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden
+                    >
+                      <path d="M18 6 6 18" />
+                      <path d="m6 6 12 12" />
+                    </svg>
+                  </button>
+                </div>
               </div>
               <div className="flex min-h-0 flex-1 flex-col px-4 pb-4 sm:overflow-y-auto">
                 <MemoChatsPanel
+                  ref={chatsPanelRef}
                   me={chats.me}
                   threads={chats.threads}
                   lotteryDone={chats.lotteryDone}
