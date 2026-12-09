@@ -54,6 +54,14 @@ export async function signOut() {
   redirect("/login");
 }
 
+export async function touchLastSeen(): Promise<void> {
+  const { supabase, user } = await requireUser();
+  await supabase
+    .from("profiles")
+    .update({ last_seen_at: new Date().toISOString() })
+    .eq("id", user.id);
+}
+
 export async function addWish(
   _prev: ActionResult,
   formData: FormData

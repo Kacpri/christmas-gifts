@@ -93,6 +93,8 @@ function renderMessageText(text: string) {
   return parts;
 }
 
+export type MessageStatus = "sent" | "delivered" | "read";
+
 function MessageBubbleBase({
   message,
   isOwn,
@@ -102,6 +104,7 @@ function MessageBubbleBase({
   onToggleReaction,
   onReply,
   onQuoteClick,
+  status,
 }: {
   message: ChatMessage;
   isOwn: boolean;
@@ -114,6 +117,7 @@ function MessageBubbleBase({
   onToggleReaction?: (messageId: number, emoji: string) => void;
   onReply?: (message: ChatMessage) => void;
   onQuoteClick?: (messageId: number) => void;
+  status?: MessageStatus;
 }) {
   const [editing, setEditing] = useState(false);
   const [editValue, setEditValue] = useState("");
@@ -420,6 +424,29 @@ function MessageBubbleBase({
               >
                 <SmileyIcon />
               </button>
+              {isOwn && status && (
+                <span
+                  title={
+                    status === "sent"
+                      ? "Wysłana"
+                      : status === "delivered"
+                        ? "Dostarczona"
+                        : "Odczytana"
+                  }
+                  aria-label={
+                    status === "sent"
+                      ? "Wysłana"
+                      : status === "delivered"
+                        ? "Dostarczona"
+                        : "Odczytana"
+                  }
+                  className={`flex items-center ${
+                    status === "read" ? "text-sky-300" : "text-white/70"
+                  }`}
+                >
+                  <TicksIcon double={status !== "sent"} />
+                </span>
+              )}
               <p
                 suppressHydrationWarning
                 className={`text-right text-xs tabular-nums ${
@@ -722,6 +749,31 @@ function ReplyIcon() {
     >
       <polyline points="9 17 4 12 9 7" />
       <path d="M20 18v-2a4 4 0 0 0-4-4H4" />
+    </svg>
+  );
+}
+
+function TicksIcon({ double }: { double: boolean }) {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      {double ? (
+        <>
+          <path d="M18 6 7 17l-5-5" />
+          <path d="m22 10-7.5 7.5L13 16" />
+        </>
+      ) : (
+        <path d="M20 6 9 17l-5-5" />
+      )}
     </svg>
   );
 }

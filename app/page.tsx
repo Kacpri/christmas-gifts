@@ -58,7 +58,7 @@ export default async function Home() {
       .maybeSingle(),
     supabase
       .from("profiles")
-      .select("id, full_name, is_ready, gift_ready, avatar_path, avatar_updated_at, oauth_avatar_url")
+      .select("id, full_name, is_ready, gift_ready, avatar_path, avatar_updated_at, oauth_avatar_url, last_seen_at")
       .order("full_name"),
     supabase
       .from("wishes")
@@ -106,8 +106,8 @@ export default async function Home() {
       .order("created_at"),
     supabase
       .from("dm_reads")
-      .select("peer_id, last_read_at")
-      .eq("user_id", user.id),
+      .select("user_id, peer_id, last_read_at")
+      .or(`user_id.eq.${user.id},peer_id.eq.${user.id}`),
     supabase
       .from("anon_dm_conversations")
       .select("id, sender_id, recipient_id")
@@ -178,6 +178,9 @@ export default async function Home() {
       : (p?.oauth_avatar_url ?? null);
   const avatarById = new Map(
     (participants ?? []).map((p) => [p.id, avatarUrlOf(p)])
+  );
+  const lastSeenById = new Map<string, string | null>(
+    (participants ?? []).map((p) => [p.id, p.last_seen_at ?? null])
   );
   const likeCountByDish = new Map<number, number>();
   const myLikedDishIds = new Set<number>();
@@ -611,6 +614,7 @@ export default async function Home() {
     id: p.id,
     fullName: p.full_name,
     avatarUrl: avatarUrlOf(p),
+    lastSeenAt: p.last_seen_at ?? null,
   }));
   const dmMsgs = (myDmMessages ?? []) as {
     id: number;
@@ -626,6 +630,7 @@ export default async function Home() {
     deleted_at: string | null;
   }[];
   const dmReads = (myDmReads ?? []) as {
+    user_id: string;
     peer_id: string;
     last_read_at: string;
   }[];
@@ -637,11 +642,18 @@ export default async function Home() {
     const peerMsgs = dmMsgs.filter(
       (m) => (m.sender_id === user.id ? m.recipient_id : m.sender_id) === peerId
     );
-    const read = dmReads.find((r) => r.peer_id === peerId);
+    const read = dmReads.find(
+      (r) => r.user_id === user.id && r.peer_id === peerId
+    );
+    const peerRead = dmReads.find(
+      (r) => r.user_id === peerId && r.peer_id === user.id
+    );
     return {
       peerId,
       label: nameById.get(peerId) ?? "??",
       avatarUrl: avatarById.get(peerId) ?? null,
+      peerLastSeenAt: lastSeenById.get(peerId) ?? null,
+      peerLastReadAt: peerRead?.last_read_at ?? null,
       messages: attachReplies(
         peerMsgs.map((m) => ({
           id: m.id,
@@ -761,8 +773,7 @@ export default async function Home() {
     childConvIds.length > 0
       ? supabase
           .from("child_chat_reads")
-          .select("conversation_id, last_read_at")
-          .eq("user_id", user.id)
+          .select("user_id, conversation_id, last_read_at")
           .in("conversation_id", childConvIds)
       : Promise.resolve({ data: [] as unknown[] }),
     supabase
@@ -783,6 +794,7 @@ export default async function Home() {
     deleted_at: string | null;
   }[];
   const childReads = (childReadRows ?? []) as {
+    user_id: string;
     conversation_id: number;
     last_read_at: string;
   }[];
@@ -802,7 +814,33 @@ export default async function Home() {
     const openerId = c.user_id;
     const named = hasNamedReservation(openerId, c.child_id);
     const convMsgs = childMsgsAll.filter((m) => m.conversation_id === c.id);
-    const read = childReads.find((r) => r.conversation_id === c.id);
+    const read = childReads.find(
+      (r) => r.conversation_id === c.id && r.user_id === user.id
+    );
+    const knownPeer = isOpener || named;
+    const peerIds = knownPeer
+      ? isOpener
+        ? (child?.parents ?? []).map((p) => p.id)
+        : [
+            openerId,
+            ...(child?.parents ?? [])
+              .filter((p) => p.id !== user.id)
+              .map((p) => p.id),
+          ]
+      : [];
+    const peerReads = childReads.filter(
+      (r) => r.conversation_id === c.id && r.user_id !== user.id
+    );
+    const peerLastReadAt = peerReads.length
+      ? peerReads.reduce(
+          (max, r) => (r.last_read_at > max ? r.last_read_at : max),
+          peerReads[0].last_read_at
+        )
+      : null;
+    const peerLastSeenAt = peerIds.reduce<string | null>((max, id) => {
+      const v = lastSeenById.get(id) ?? null;
+      return v && (!max || v > max) ? v : max;
+    }, null);
     const peerName = isOpener
       ? (child?.name ?? "??")
       : named
@@ -829,6 +867,9 @@ export default async function Home() {
       peerName,
       peerAvatarUrl,
       isAnon: !named,
+      peerIds,
+      peerLastSeenAt,
+      peerLastReadAt,
       senderNames,
       messages: attachReplies(
         convMsgs.map((m) => {

@@ -27,6 +27,21 @@ export const listTimeOf = (iso: string) => {
   return d.toLocaleDateString("pl-PL", { day: "numeric", month: "short" });
 };
 
+export const lastSeenOf = (iso: string) => {
+  const d = new Date(iso);
+  const now = new Date();
+  const startOfDay = (x: Date) =>
+    new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diffDays = Math.round((startOfDay(now) - startOfDay(d)) / 86400000);
+  const time = timeOf(iso);
+  if (diffDays <= 0) return `dzisiaj o ${time}`;
+  if (diffDays === 1) return `wczoraj o ${time}`;
+  return `${d.toLocaleDateString("pl-PL", {
+    day: "numeric",
+    month: "short",
+  })} o ${time}`;
+};
+
 export const plural = (n: number, forms: [string, string, string]) => {
   if (n === 1) return forms[0];
   const d = n % 10;

@@ -45,16 +45,18 @@ import {
   attachReplies,
   dayKey,
   type ChatMessage,
+  type MessageStatus,
 } from "@/components/message-bubble";
 import { Presence } from "@/components/presence";
 import { ScrollToBottomButton } from "@/components/scroll-to-bottom-button";
-import { listTimeOf, plural } from "@/lib/format";
+import { lastSeenOf, listTimeOf, plural } from "@/lib/format";
 import { notify } from "@/lib/notify";
 import { chatPhotoUrl } from "@/lib/chat-photo";
 import { applyReaction } from "@/lib/reactions";
 import { createClient } from "@/lib/supabase/client";
 import { usePhotoAttachment } from "@/lib/use-photo-attachment";
 import { useMediaQuery } from "@/lib/use-media-query";
+import { usePresence } from "@/lib/use-presence";
 
 export type Thread = {
   lotteryType: number;
@@ -69,6 +71,8 @@ export type DmThread = {
   peerId: string;
   label: string;
   avatarUrl: string | null;
+  peerLastSeenAt: string | null;
+  peerLastReadAt: string | null;
   messages: ChatMessage[];
   unread: number;
 };
@@ -77,6 +81,7 @@ export type DmParticipant = {
   id: string;
   fullName: string;
   avatarUrl: string | null;
+  lastSeenAt: string | null;
 };
 
 export type AnonDmThread = {
@@ -95,6 +100,9 @@ export type ChildChatThread = {
   peerName: string;
   peerAvatarUrl: string | null;
   isAnon: boolean;
+  peerIds: string[];
+  peerLastSeenAt: string | null;
+  peerLastReadAt: string | null;
   senderNames: Record<string, string>;
   messages: ChatMessage[];
   unread: number;
@@ -201,6 +209,7 @@ type ListItem = {
   conversationId?: number;
   zrutkaId?: number;
   isAnon?: boolean;
+  online?: boolean;
 };
 
 const FILTER_TAGS: ("all" | Tag)[] = [
@@ -602,6 +611,30 @@ export function ChatsPanel({
       )
   );
   const [childNew, setChildNew] = useState<Record<number, ChildInfo>>({});
+  const initialLastSeen = useMemo(
+    () =>
+      Object.fromEntries(
+        participants.map((p) => [p.id, p.lastSeenAt ?? null])
+      ),
+    [participants]
+  );
+  const { online: onlineSet, lastSeen } = usePresence(me, initialLastSeen);
+  const [dmPeerReads, setDmPeerReads] = useState<
+    Record<string, string | undefined>
+  >(() =>
+    Object.fromEntries(
+      dmThreads.map((t) => [t.peerId, t.peerLastReadAt ?? undefined])
+    )
+  );
+  const [childPeerReads, setChildPeerReads] = useState<
+    Record<number, string | undefined>
+  >(() => {
+    const out: Record<number, string | undefined> = {};
+    for (const t of childThreads) {
+      out[t.conversationId] = t.peerLastReadAt ?? undefined;
+    }
+    return out;
+  });
   const [value, setValue] = useState("");
   const [draftsReady, setDraftsReady] = useState(false);
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
@@ -719,6 +752,7 @@ export function ChatsPanel({
         kind: "dm",
         avatarUrl: dmAvatarById.get(peerId) ?? null,
         peerId,
+        online: onlineSet.has(peerId),
       });
     }
     const anonConvIds = new Set(anonThreads.map((t) => t.conversationId));
@@ -774,6 +808,10 @@ export function ChatsPanel({
         avatarUrl: info.peerAvatarUrl,
         conversationId: cid,
         isAnon: info.isAnon,
+        online:
+          !info.isAnon && t
+            ? t.peerIds.some((id) => onlineSet.has(id))
+            : false,
       });
     }
     const zrutkaIds = new Set(zrutkaThreads.map((t) => t.zrutkaId));
@@ -824,6 +862,7 @@ export function ChatsPanel({
     zrutkaUnread,
     nameById,
     anonNewPeers,
+    onlineSet,
   ]);
 
   const filteredItems = useMemo(() => {
@@ -1440,6 +1479,23 @@ export function ChatsPanel({
         )
         .on(
           "postgres_changes",
+          { event: "UPDATE", schema: "public", table: "dm_reads" },
+          (payload) => {
+            const r = payload.new as {
+              user_id: string;
+              peer_id: string;
+              last_read_at: string;
+            };
+            if (r.peer_id !== me) return;
+            setDmPeerReads((prev) => {
+              const cur = prev[r.user_id];
+              if (cur && cur >= r.last_read_at) return prev;
+              return { ...prev, [r.user_id]: r.last_read_at };
+            });
+          }
+        )
+        .on(
+          "postgres_changes",
           { event: "INSERT", schema: "public", table: "anon_dm_messages" },
           (payload) => {
             const m = payload.new as {
@@ -1735,6 +1791,23 @@ export function ChatsPanel({
                 }
               }
               return changed ? next : prev;
+            });
+          }
+        )
+        .on(
+          "postgres_changes",
+          { event: "UPDATE", schema: "public", table: "child_chat_reads" },
+          (payload) => {
+            const r = payload.new as {
+              user_id: string;
+              conversation_id: number;
+              last_read_at: string;
+            };
+            if (r.user_id === me) return;
+            setChildPeerReads((prev) => {
+              const cur = prev[r.conversation_id];
+              if (cur && cur >= r.last_read_at) return prev;
+              return { ...prev, [r.conversation_id]: r.last_read_at };
             });
           }
         )
@@ -2121,6 +2194,38 @@ export function ChatsPanel({
           changed = true;
         } else {
           next[key] = existing;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [childThreads]);
+
+  useEffect(() => {
+    setDmPeerReads((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const t of dmThreads) {
+        const v = t.peerLastReadAt;
+        const cur = next[t.peerId];
+        if (v && (!cur || v > cur)) {
+          next[t.peerId] = v;
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [dmThreads]);
+
+  useEffect(() => {
+    setChildPeerReads((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const t of childThreads) {
+        const v = t.peerLastReadAt;
+        const cur = next[t.conversationId];
+        if (v && (!cur || v > cur)) {
+          next[t.conversationId] = v;
+          changed = true;
         }
       }
       return changed ? next : prev;
@@ -2861,6 +2966,72 @@ export function ChatsPanel({
               ? lotteryState.error
               : null;
 
+  let tickCtx: {
+    online: boolean;
+    lastSeen: string | null;
+    lastRead: string | null;
+  } | null = null;
+  if (selectedItem?.kind === "dm") {
+    const t = dmThreads.find((x) => x.peerId === selectedItem.peerId);
+    tickCtx = {
+      online: onlineSet.has(selectedItem.peerId),
+      lastSeen: lastSeen[selectedItem.peerId] ?? t?.peerLastSeenAt ?? null,
+      lastRead: dmPeerReads[selectedItem.peerId] ?? t?.peerLastReadAt ?? null,
+    };
+  } else if (selectedItem?.kind === "child" && !selectedItem.isAnon) {
+    const t = childThreads.find(
+      (x) => x.conversationId === selectedItem.conversationId
+    );
+    if (t && t.peerIds.length > 0) {
+      tickCtx = {
+        online: t.peerIds.some((id) => onlineSet.has(id)),
+        lastSeen: t.peerIds.reduce<string | null>((max, id) => {
+          const v = lastSeen[id] ?? null;
+          return v && (!max || v > max) ? v : max;
+        }, t.peerLastSeenAt),
+        lastRead:
+          childPeerReads[t.conversationId] ?? t.peerLastReadAt ?? null,
+      };
+    }
+  }
+
+  const msgStatus = (m: ChatMessage): MessageStatus | undefined => {
+    if (!tickCtx || m.senderId !== me || m.deleted) return undefined;
+    if (tickCtx.lastRead && m.createdAt <= tickCtx.lastRead) return "read";
+    if (
+      tickCtx.online ||
+      (tickCtx.lastSeen && m.createdAt <= tickCtx.lastSeen)
+    ) {
+      return "delivered";
+    }
+    return "sent";
+  };
+
+  let presenceText = "";
+  if (selectedItem?.kind === "dm") {
+    const peerId = selectedItem.peerId;
+    presenceText = onlineSet.has(peerId)
+      ? "Online"
+      : lastSeen[peerId]
+        ? `Ostatnio widziano ${lastSeenOf(lastSeen[peerId])}`
+        : "";
+  } else if (selectedItem?.kind === "child" && !selectedItem.isAnon) {
+    const t = childThreads.find(
+      (x) => x.conversationId === selectedItem.conversationId
+    );
+    if (t && t.peerIds.length > 0) {
+      presenceText = t.peerIds.some((id) => onlineSet.has(id))
+        ? "Online"
+        : (() => {
+            const ls = t.peerIds.reduce<string | null>((max, id) => {
+              const v = lastSeen[id] ?? null;
+              return v && (!max || v > max) ? v : max;
+            }, null);
+            return ls ? `Ostatnio widziano ${lastSeenOf(ls)}` : "";
+          })();
+    }
+  }
+
   return (
     <div
       className={`flex flex-col gap-3 ${useMobileLayout ? "min-h-0 flex-1" : ""}`}
@@ -2967,6 +3138,7 @@ export function ChatsPanel({
                     name={item.name}
                     src={item.avatarUrl ?? null}
                     size={48}
+                    online={item.online ?? false}
                   />
                 ) : (
                   <LotteryAvatar
@@ -3141,6 +3313,11 @@ export function ChatsPanel({
                       : "Czat uczestników zrzutki."}
                   </p>
                 )}
+                {presenceText && (
+                  <p className="text-sm text-[var(--chat-header-sub)]">
+                    {presenceText}
+                  </p>
+                )}
               </div>
               <div className="relative min-h-0 flex-1">
                 <div
@@ -3191,6 +3368,7 @@ export function ChatsPanel({
                           message={m}
                           isOwn={m.senderId === me}
                           meId={me}
+                          status={msgStatus(m)}
                           onToggleReaction={handleToggleReaction}
                           onReply={handleReply}
                           onQuoteClick={handleQuoteClick}
@@ -3445,7 +3623,12 @@ export function ChatsPanel({
                 onClick={() => pickParticipant(p)}
                 className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-ink hover:bg-mist"
               >
-                <Avatar name={p.fullName} src={p.avatarUrl} size={32} />
+                <Avatar
+                    name={p.fullName}
+                    src={p.avatarUrl}
+                    size={32}
+                    online={onlineSet.has(p.id)}
+                  />
                 <span className="truncate">{p.fullName}</span>
               </button>
             ))}
@@ -3489,7 +3672,12 @@ export function ChatsPanel({
                   onClick={() => pickParticipant(p)}
                   className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-ink hover:bg-mist"
                 >
-                  <Avatar name={p.fullName} src={p.avatarUrl} size={32} />
+                  <Avatar
+                    name={p.fullName}
+                    src={p.avatarUrl}
+                    size={32}
+                    online={onlineSet.has(p.id)}
+                  />
                   <span className="truncate">{p.fullName}</span>
                 </button>
               ))}
