@@ -103,19 +103,18 @@ function declineFirstName(word: string, gender: Gender, c: Case): string {
 }
 
 function declineSurname(word: string, gender: Gender, c: Case): string {
-  if (c === "acc") return word;
   const lower = word.toLowerCase();
   if (gender === "m") {
     if (lower.endsWith("ski") || lower.endsWith("cki")) {
       return word + "ego";
     }
-    return declineMasculine(word, "gen");
+    return declineMasculine(word, c);
   }
   if (lower.endsWith("ska") || lower.endsWith("cka")) {
-    return word.slice(0, -1) + "iej";
+    return c === "gen" ? word.slice(0, -1) + "iej" : word.slice(0, -1) + "ą";
   }
   if (lower.endsWith("a")) {
-    return declineFeminine(word, "gen");
+    return declineFeminine(word, c);
   }
   return word;
 }

@@ -1746,7 +1746,7 @@ function ReservationPill({ reservation }: { reservation: ChildReservation }) {
       {reservation.state === "purchased" ? <CheckIcon /> : <LockIcon />}
       {reservation.state === "purchased" ? "Kupiony" : "Zarezerwowany"}
       {reservation.reserverName
-        ? ` przez ${declineName(reservation.reserverName, "gen")}`
+        ? ` przez ${declineName(reservation.reserverName, "acc")}`
         : ""}
     </span>
   );
