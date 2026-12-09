@@ -2267,7 +2267,7 @@ export function ChatsPanel({
   const prevKeyRef = useRef(selectedKey);
   const prevLenRef = useRef(selectedItem?.messages.length ?? 0);
   const prevCollapsedRef = useRef(collapsed);
-  const nearBottomRef = useRef(true);
+  const prevBoxHeightRef = useRef(0);
 
   useEffect(() => {
     const el = boxRef.current;
@@ -2291,21 +2291,19 @@ export function ChatsPanel({
   useEffect(() => {
     const el = boxRef.current;
     if (!el) return;
-    const onScroll = () => {
-      nearBottomRef.current =
-        el.scrollHeight - el.scrollTop - el.clientHeight < 80;
-    };
-    el.addEventListener("scroll", onScroll, { passive: true });
+    prevBoxHeightRef.current = el.clientHeight;
     const ro = new ResizeObserver(() => {
-      if (nearBottomRef.current) {
+      const prev = prevBoxHeightRef.current;
+      const now = el.clientHeight;
+      prevBoxHeightRef.current = now;
+      if (prev === now) return;
+      const distBefore = el.scrollHeight - el.scrollTop - prev;
+      if (distBefore < 80) {
         el.scrollTop = el.scrollHeight;
       }
     });
     ro.observe(el);
-    return () => {
-      el.removeEventListener("scroll", onScroll);
-      ro.disconnect();
-    };
+    return () => ro.disconnect();
   }, [selectedKey]);
 
   useEffect(() => {
