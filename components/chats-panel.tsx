@@ -513,7 +513,6 @@ export function ChatsPanel({
   openChildRequest,
   onOpenChildHandled,
   onUnreadChange,
-  narrow = false,
 }: {
   me: string;
   threads: Thread[];
@@ -529,7 +528,6 @@ export function ChatsPanel({
   openChildRequest?: { childId: number } | null;
   onOpenChildHandled?: () => void;
   onUnreadChange?: (total: number) => void;
-  narrow?: boolean;
 }) {
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [lotteryMsgs, setLotteryMsgs] = useState<
@@ -607,8 +605,7 @@ export function ChatsPanel({
   const [listExpanded, setListExpanded] = useState(false);
   const [visibleCount, setVisibleCount] = useState(30);
   const isDesktop = useMediaQuery("(min-width: 768px)");
-  const useMobileLayout = !isDesktop || narrow;
-  const listTagsFull = isDesktop && narrow;
+  const useMobileLayout = !isDesktop;
   const boxRef = useRef<HTMLDivElement>(null);
   const loadOlderAnchorRef = useRef<{ top: number; height: number } | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -2948,17 +2945,13 @@ export function ChatsPanel({
                       {item.name}
                     </span>
                     <span
-                      className={`flex shrink-0 items-center ${
-                        listTagsFull ? "gap-1" : "gap-0.5"
-                      }`}
+                      className="flex shrink-0 items-center gap-0.5"
                     >
                       {((item.kind === "child" && item.isAnon) ||
                         (item.kind === "lottery" && item.drawerId === me)) && (
-                        <AnonBadge iconOnly={!listTagsFull} />
+                        <AnonBadge iconOnly />
                       )}
-                      {item.tag ? (
-                        <TagPill tag={item.tag} iconOnly={!listTagsFull} />
-                      ) : null}
+                      {item.tag ? <TagPill tag={item.tag} iconOnly /> : null}
                     </span>
                     {item.last && (
                       <span

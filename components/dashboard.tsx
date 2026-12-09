@@ -92,7 +92,6 @@ const MemoGiftsBody = memo(GiftsBody);
 export type PanelId =
   | "profile"
   | "gifts"
-  | "chats"
   | "group-chat"
   | "wishes"
   | "potrawy"
@@ -105,7 +104,6 @@ const ALL_PANELS: PanelId[] = [
   "profile",
   "ready",
   "gifts",
-  "chats",
   "group-chat",
   "wishes",
   "potrawy",
@@ -124,7 +122,6 @@ const DEFAULT_LAYOUT: Layout = {
     "ready",
     "gifts",
     "wishes",
-    "chats",
     "potrawy",
     "playlista",
     "children",
@@ -658,7 +655,6 @@ const PANEL_ICONS: Record<PanelId, ReactNode> = {
   profile: <ProfileIcon />,
   ready: <ReadyIcon />,
   gifts: <GiftsIcon />,
-  chats: <ChatsIcon />,
   "group-chat": <GroupChatIcon />,
   wishes: <WishesIcon />,
   potrawy: <PotrawyIcon />,
@@ -1412,6 +1408,7 @@ export function Dashboard({
   const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
   const [chatUnread, setChatUnread] = useState(() =>
     chats.threads.reduce((sum, t) => sum + t.unread, 0)
   );
@@ -1517,16 +1514,22 @@ export function Dashboard({
 
   const handleOpenChildChat = useCallback((childId: number) => {
     setOpenChildRequest({ childId });
-    setCollapsed((prev) => ({ ...prev, chats: false }));
-    document
-      .getElementById("panel-chats")
-      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    setChatOpen(true);
   }, []);
 
   const handleOpenChildHandled = useCallback(
     () => setOpenChildRequest(null),
     []
   );
+
+  useEffect(() => {
+    if (!chatOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setChatOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [chatOpen]);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -1604,7 +1607,6 @@ export function Dashboard({
     (id !== "organizer" || organizer) &&
     (id !== "ready" || !(ready.lotteryDone || ready.lateJoiner)) &&
     (id !== "gifts" || gifts.kind !== "waiting") &&
-    (id !== "chats" || chats.lotteryDone) &&
     (organizer || !party.hiddenPanels.includes(id));
 
   const visible = layout.order.filter(isVisible);
@@ -1803,28 +1805,6 @@ export function Dashboard({
         />
       ),
     },
-    chats: {
-      title: "Czaty",
-      body: (
-        <MemoChatsPanel
-          me={chats.me}
-          threads={chats.threads}
-          lotteryDone={chats.lotteryDone}
-          lateJoiner={chats.lateJoiner}
-          collapsed={!!collapsed["chats"]}
-          participants={chats.participants}
-          dmThreads={chats.dmThreads}
-          anonThreads={chats.anonThreads}
-          childThreads={chats.childThreads}
-          zrutkaThreads={chats.zrutkaThreads}
-          kids={chats.kids}
-          openChildRequest={openChildRequest}
-          onOpenChildHandled={handleOpenChildHandled}
-          onUnreadChange={handleUnreadChange}
-          narrow={isTwoCol}
-        />
-      ),
-    },
     "group-chat": {
       title: "Czat wspólny",
       body: (
@@ -1923,13 +1903,7 @@ export function Dashboard({
             </span>
           ) : undefined
         }
-        badge={
-          id === "chats" && collapsed[id]
-            ? chatUnread
-            : id === "group-chat" && collapsed[id]
-              ? groupUnread
-              : 0
-        }
+        badge={id === "group-chat" && collapsed[id] ? groupUnread : 0}
         subtitle={readyInfo?.subtitle}
         headerRight={readyInfo ? readyInfo.badge : undefined}
         noCollapse={isReadyPanel}
@@ -1954,12 +1928,7 @@ export function Dashboard({
     );
   }
 
-  const chipUnread = (id: PanelId) =>
-    id === "chats"
-      ? chatUnread
-      : id === "group-chat"
-        ? groupUnread
-        : 0;
+  const chipUnread = (id: PanelId) => (id === "group-chat" ? groupUnread : 0);
 
   function handleChipClick(id: PanelId) {
     if (suppressChipClickRef.current) {
@@ -2266,6 +2235,90 @@ export function Dashboard({
         onClose={() => setReportOpen(false)}
         activePanel={activePanel}
       />
+
+      {chats.lotteryDone && (
+        <>
+          <button
+            type="button"
+            onClick={() => setChatOpen(true)}
+            aria-label={
+              chatUnread > 0
+                ? `Otwórz czaty (${chatUnread} nieprzeczytanych)`
+                : "Otwórz czaty"
+            }
+            className="fixed bottom-4 right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-accent text-white shadow-[0_8px_24px_rgba(0,0,0,0.35)] transition-colors duration-150 hover:bg-accent/90"
+          >
+            <ChatsIcon />
+            {chatUnread > 0 && (
+              <span className="absolute -right-1 -top-1 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#c0392b] px-1 text-xs font-bold text-white">
+                {chatUnread > 99 ? "99+" : chatUnread}
+              </span>
+            )}
+          </button>
+          <div
+            className={`fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4 ${chatOpen ? "" : "pointer-events-none"}`}
+            inert={!chatOpen}
+          >
+            <div
+              aria-hidden
+              onClick={() => setChatOpen(false)}
+              className={`absolute inset-0 bg-black/40 transition-opacity duration-200 ease-out motion-reduce:transition-none ${chatOpen ? "opacity-100" : "opacity-0"}`}
+            />
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Czaty"
+              className={`relative flex w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl bg-surface shadow-[0_8px_24px_rgba(0,0,0,0.35)] transition-[opacity,visibility] duration-200 ease-out motion-reduce:transition-none max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-2rem)] sm:rounded-2xl ${chatOpen ? "visible opacity-100" : "invisible opacity-0"}`}
+            >
+              <div className="flex shrink-0 items-center justify-between px-4 pb-1 pt-3">
+                <h2 className="flex items-center gap-2 text-xl font-bold text-[#0f3d24] dark:text-[#7cc99a]">
+                  <ChatsIcon />
+                  Czaty
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setChatOpen(false)}
+                  aria-label="Zamknij czaty"
+                  className="flex h-10 w-10 items-center justify-center rounded-lg text-muted transition-colors duration-150 hover:bg-mist hover:text-ink"
+                >
+                  <svg
+                    width="20"
+                    height="20"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden
+                  >
+                    <path d="M18 6 6 18" />
+                    <path d="m6 6 12 12" />
+                  </svg>
+                </button>
+              </div>
+              <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+                <MemoChatsPanel
+                  me={chats.me}
+                  threads={chats.threads}
+                  lotteryDone={chats.lotteryDone}
+                  lateJoiner={chats.lateJoiner}
+                  collapsed={!chatOpen}
+                  participants={chats.participants}
+                  dmThreads={chats.dmThreads}
+                  anonThreads={chats.anonThreads}
+                  childThreads={chats.childThreads}
+                  zrutkaThreads={chats.zrutkaThreads}
+                  kids={chats.kids}
+                  openChildRequest={openChildRequest}
+                  onOpenChildHandled={handleOpenChildHandled}
+                  onUnreadChange={handleUnreadChange}
+                />
+              </div>
+            </div>
+          </div>
+        </>
+      )}
 
       {hydrated && (
           <div
