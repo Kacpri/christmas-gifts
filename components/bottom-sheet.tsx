@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { Presence } from "./presence";
 
-function useVisualViewportPadding(active: boolean) {
+export function useVisualViewportPadding(active: boolean) {
   const [padding, setPadding] = useState(0);
 
   useEffect(() => {

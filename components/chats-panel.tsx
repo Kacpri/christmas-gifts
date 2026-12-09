@@ -602,7 +602,6 @@ export function ChatsPanel({
   const [anonNewPeers, setAnonNewPeers] = useState<Record<number, string>>({});
   const [listFade, setListFade] = useState(false);
   const [chipsFade, setChipsFade] = useState({ left: false, right: false });
-  const [listExpanded, setListExpanded] = useState(false);
   const [visibleCount, setVisibleCount] = useState(30);
   const isDesktop = useMediaQuery("(min-width: 768px)");
   const useMobileLayout = !isDesktop;
@@ -2802,9 +2801,7 @@ export function ChatsPanel({
         : isZrutka
           ? zrutkaPending
           : lotteryPending;
-  const visibleListItems = isDesktop || listExpanded
-    ? filteredItems
-    : filteredItems.slice(0, 5);
+  const visibleListItems = filteredItems;
   const sendError =
     !anonState.ok && anonState.error
       ? anonState.error
@@ -2819,17 +2816,19 @@ export function ChatsPanel({
               : null;
 
   return (
-    <div className="flex flex-col gap-3">
+    <div
+      className={`flex flex-col gap-3 ${useMobileLayout ? "min-h-0 flex-1" : ""}`}
+    >
       <div
         className={`mt-3 flex flex-col gap-4 ${
-          !useMobileLayout ? "flex-row" : ""
+          useMobileLayout ? "min-h-0 flex-1" : "flex-row"
         }`}
       >
         {(!useMobileLayout || !selectedItem) && (
         <div
           className={`flex flex-col gap-3 ${
-            isDesktop ? "h-[480px] pb-3" : ""
-          } ${!useMobileLayout ? "min-w-0 flex-1" : ""}`}
+            useMobileLayout ? "min-h-0 flex-1" : "h-[480px] min-w-0 flex-1 pb-3"
+          }`}
         >
           <div className="relative">
             <div
@@ -2880,9 +2879,7 @@ export function ChatsPanel({
             <div
               ref={listRef}
               onScroll={updateListFade}
-              className={`flex flex-col gap-2 pr-0.5 ${
-                isDesktop ? "h-full overflow-y-auto" : ""
-              }`}
+              className="flex h-full flex-col gap-2 overflow-y-auto overscroll-contain pr-0.5"
             >
             {visibleListItems.length === 0 && (
               <p className="text-sm text-faint">
@@ -3009,17 +3006,6 @@ export function ChatsPanel({
               />
             )}
           </div>
-          {!isDesktop && filteredItems.length > 5 && (
-            <button
-              type="button"
-              onClick={() => setListExpanded(!listExpanded)}
-              className="flex h-11 w-full items-center justify-center rounded-[14px] border border-input-line bg-surface text-sm font-medium text-ink hover:bg-mist"
-            >
-              {listExpanded
-                ? "Zwiń"
-                : `Pokaż wszystkie (${filteredItems.length})`}
-            </button>
-          )}
           <button
             type="button"
             onClick={() => {
@@ -3037,7 +3023,7 @@ export function ChatsPanel({
         {(!useMobileLayout || selectedItem) && (
         <div
           className={`flex min-w-0 flex-1 flex-col gap-3 pb-3 ${
-            useMobileLayout ? "h-[440px]" : "h-[480px]"
+            useMobileLayout ? "min-h-0" : "h-[480px]"
           }`}
         >
           {selectedItem ? (
@@ -3106,7 +3092,7 @@ export function ChatsPanel({
               <div className="relative min-h-0 flex-1">
                 <div
                   ref={boxRef}
-                  className="chat-scroll chat-fade flex h-full min-h-0 flex-col overflow-y-auto rounded-[14px] bg-[#eef5f0] px-3 py-4 dark:bg-sage-100"
+                  className="chat-scroll chat-fade flex h-full min-h-0 flex-col overflow-y-auto overscroll-contain rounded-[14px] bg-[#eef5f0] px-3 py-4 dark:bg-sage-100"
                 >
                 <div className="mt-auto flex flex-col">
                   {hasOlder && (

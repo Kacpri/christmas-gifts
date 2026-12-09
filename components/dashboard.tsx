@@ -39,7 +39,10 @@ import {
 
 import { toggleGiftReady } from "@/app/actions";
 import { Avatar } from "@/components/avatar";
-import { BottomSheet } from "@/components/bottom-sheet";
+import {
+  BottomSheet,
+  useVisualViewportPadding,
+} from "@/components/bottom-sheet";
 import {
   ChatsPanel,
   type AnonDmThread,
@@ -1531,6 +1534,21 @@ export function Dashboard({
     return () => window.removeEventListener("keydown", onKey);
   }, [chatOpen]);
 
+  useEffect(() => {
+    if (!chatOpen) return;
+    const { body, documentElement } = document;
+    const prevBody = body.style.overflow;
+    const prevHtml = documentElement.style.overflow;
+    body.style.overflow = "hidden";
+    documentElement.style.overflow = "hidden";
+    return () => {
+      body.style.overflow = prevBody;
+      documentElement.style.overflow = prevHtml;
+    };
+  }, [chatOpen]);
+
+  const chatKbPadding = useVisualViewportPadding(chatOpen);
+
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(KeyboardSensor, {
@@ -2268,7 +2286,8 @@ export function Dashboard({
               role="dialog"
               aria-modal="true"
               aria-label="Czaty"
-              className={`relative flex w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl bg-surface shadow-[0_8px_24px_rgba(0,0,0,0.35)] transition-[opacity,visibility] duration-200 ease-out motion-reduce:transition-none max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-2rem)] sm:rounded-2xl ${chatOpen ? "visible opacity-100" : "invisible opacity-0"}`}
+              className={`relative flex w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl bg-surface shadow-[0_8px_24px_rgba(0,0,0,0.35)] transition-[opacity,visibility] duration-200 ease-out motion-reduce:transition-none h-[66dvh] sm:h-auto sm:max-h-[calc(100dvh-2rem)] sm:rounded-2xl ${chatOpen ? "visible opacity-100" : "invisible opacity-0"}`}
+              style={{ marginBottom: chatKbPadding }}
             >
               <div className="flex shrink-0 items-center justify-between px-4 pb-1 pt-3">
                 <h2 className="flex items-center gap-2 text-xl font-bold text-[#0f3d24] dark:text-[#7cc99a]">
@@ -2297,7 +2316,7 @@ export function Dashboard({
                   </svg>
                 </button>
               </div>
-              <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+              <div className="flex min-h-0 flex-1 flex-col px-4 pb-4 sm:overflow-y-auto">
                 <MemoChatsPanel
                   me={chats.me}
                   threads={chats.threads}
