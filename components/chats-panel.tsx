@@ -498,6 +498,29 @@ function GhostIcon() {
   );
 }
 
+const draftStorageKey = (me: string, key: string) =>
+  `chat-draft-v1:${me}:${key}`;
+
+function loadDraft(me: string, key: string): string {
+  try {
+    return localStorage.getItem(draftStorageKey(me, key)) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function saveDraft(me: string, key: string, text: string) {
+  try {
+    if (text) {
+      localStorage.setItem(draftStorageKey(me, key), text);
+    } else {
+      localStorage.removeItem(draftStorageKey(me, key));
+    }
+  } catch {
+    // localStorage niedostępny — ignoruj
+  }
+}
+
 export function ChatsPanel({
   me,
   threads,
@@ -580,6 +603,7 @@ export function ChatsPanel({
   );
   const [childNew, setChildNew] = useState<Record<number, ChildInfo>>({});
   const [value, setValue] = useState("");
+  const [draftsReady, setDraftsReady] = useState(false);
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [lotteryState, lotterySend, lotteryPending] = useActionState(
     sendMessage,
@@ -2310,7 +2334,10 @@ export function ChatsPanel({
     setVisibleCount(30);
     setReplyTo(null);
     replyToRef.current = null;
-  }, [selectedKey]);
+    setValue(selectedKey ? loadDraft(me, selectedKey) : "");
+  }, [selectedKey, me]);
+
+  useEffect(() => setDraftsReady(true), []);
 
   function loadOlder() {
     const el = boxRef.current;
@@ -2979,7 +3006,14 @@ export function ChatsPanel({
                     )}
                   </span>
                   <span className="mt-1 flex min-h-6 items-center gap-2">
-                    {item.last ? (
+                    {draftsReady && loadDraft(me, item.key) ? (
+                      <span className="min-w-0 flex-1 truncate text-sm text-[#4a5c50] dark:text-muted">
+                        <span className="text-amber-700 dark:text-amber-400">
+                          Wersja robocza:{" "}
+                        </span>
+                        {loadDraft(me, item.key)}
+                      </span>
+                    ) : item.last ? (
                       <span
                         className={`min-w-0 flex-1 truncate text-sm ${
                           item.last.deleted
@@ -3221,6 +3255,7 @@ export function ChatsPanel({
                     replyToRef.current = replyTo;
                     setReplyTo(null);
                     setValue("");
+                    if (selectedKey) saveDraft(me, selectedKey, "");
                     if (photo.file && !isAnon) {
                       e.preventDefault();
                       const fd = new FormData(e.currentTarget);
@@ -3343,7 +3378,10 @@ export function ChatsPanel({
                 <input
                   name="text"
                   value={value}
-                  onChange={(e) => setValue(e.target.value)}
+                  onChange={(e) => {
+                    setValue(e.target.value);
+                    if (selectedKey) saveDraft(me, selectedKey, e.target.value);
+                  }}
                   maxLength={500}
                   placeholder="Napisz wiadomość…"
                   autoComplete="off"
