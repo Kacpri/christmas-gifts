@@ -1321,7 +1321,7 @@ function WishCard({
     >
       <div
         className={`relative mt-0.5 row-start-1 col-start-1 self-start ${
-          hasActionRow ? "row-span-2" : ""
+          hasActionRow ? "md:row-span-2" : ""
         }`}
       >
         {hasImage ? (
@@ -1380,7 +1380,7 @@ function WishCard({
           )}
         </div>
       {hasActionRow && (
-        <div className="row-start-2 col-start-2 flex min-w-0 flex-wrap items-center gap-2 md:self-end">
+        <div className="row-start-2 col-start-1 col-span-2 flex min-w-0 flex-wrap items-center gap-2 md:col-start-2 md:col-span-1 md:self-end">
           {showLeft && (
             <div className="flex min-w-0 flex-wrap items-center gap-1.5">
               <WishPrice price={wish.price} purchased={purchased} />
