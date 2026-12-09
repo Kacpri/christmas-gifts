@@ -3073,6 +3073,17 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
       .catch(() => undefined);
   }, []);
 
+  useEffect(() => {
+    if (!pinnedMsgId) return;
+    const onDocClick = (e: MouseEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && t.closest("[data-msg-id]")) return;
+      setPinnedMsgId(null);
+    };
+    document.addEventListener("click", onDocClick);
+    return () => document.removeEventListener("click", onDocClick);
+  }, [pinnedMsgId]);
+
   if (lateJoiner) {
     return (
       <p className="mt-1 text-sm text-muted">
@@ -3506,80 +3517,90 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
                   )}
                 </div>
               </div>
-              {useMobileLayout && selectedMsg && (
-                <div className="flex items-center gap-1 px-1">
-                  <button
-                    type="button"
-                    aria-label="Odpowiedz"
-                    title="Odpowiedz"
-                    onClick={() => {
-                      handleReply(selectedMsg);
-                      setSelectedMsgId(null);
-                    }}
-                    className="flex h-10 w-10 items-center justify-center rounded-lg border border-line bg-surface text-muted transition-colors hover:bg-mist hover:text-ink"
-                  >
-                    <TopReplyIcon />
-                  </button>
-                  {selectedMsg.senderId === me && !selectedMsg.deleted && (
-                    <button
-                      type="button"
-                      aria-label="Edytuj"
-                      title="Edytuj"
-                      onClick={() =>
-                        setEditSignal({ id: selectedMsg.id, n: Date.now() })
-                      }
-                      className="flex h-10 w-10 items-center justify-center rounded-lg border border-line bg-surface text-muted transition-colors hover:bg-mist hover:text-ink"
-                    >
-                      <TopPencilIcon />
-                    </button>
-                  )}
-                  {selectedMsg.senderId === me && !selectedMsg.deleted && (
-                    <button
-                      type="button"
-                      aria-label="Usuń"
-                      title="Usuń"
-                      onClick={() => {
-                        const m = selectedMsg;
-                        setTopConfirm({
-                          message: "Usunąć wiadomość?",
-                          confirmLabel: "Usuń",
-                          tone: "danger",
-                          onConfirm: () => {
-                            const fd = new FormData();
-                            fd.set("id", String(m.id));
-                            (isAnon
-                              ? deleteAnonDm
-                              : isChild
-                                ? deleteChildChatMessage
-                                : isDm
-                                  ? deleteDm
-                                  : isZrutka
-                                    ? deleteZrutkaMessage
-                                    : deleteMessage
-                            )(fd);
-                            setSelectedMsgId(null);
-                          },
-                        });
-                      }}
-                      className="flex h-10 w-10 items-center justify-center rounded-lg border border-line bg-surface text-danger transition-colors hover:bg-danger-soft"
-                    >
-                      <TopTrashIcon />
-                    </button>
-                  )}
-                  {selectedMsg.text && !selectedMsg.deleted && (
-                    <button
-                      type="button"
-                      aria-label="Kopiuj"
-                      title="Kopiuj"
-                      onClick={() => handleCopy(selectedMsg.text)}
-                      className="flex h-10 w-10 items-center justify-center rounded-lg border border-line bg-surface text-muted transition-colors hover:bg-mist hover:text-ink"
-                    >
-                      <TopCopyIcon />
-                    </button>
-                  )}
-                </div>
-              )}
               <div className="relative min-h-0 flex-1">
+                {useMobileLayout && selectedMsg && (
+                  <div
+                    onClick={() => setSelectedMsgId(null)}
+                    className="absolute inset-x-0 top-0 z-20 flex items-center gap-1 rounded-t-[14px] bg-[#eef5f0]/95 px-1 py-1 shadow-sm backdrop-blur-sm dark:bg-sage-100/95"
+                  >
+                    <button
+                      type="button"
+                      aria-label="Odpowiedz"
+                      title="Odpowiedz"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleReply(selectedMsg);
+                        setSelectedMsgId(null);
+                      }}
+                      className="flex h-10 w-10 items-center justify-center rounded-lg border border-line bg-surface text-muted transition-colors hover:bg-mist hover:text-ink"
+                    >
+                      <TopReplyIcon />
+                    </button>
+                    {selectedMsg.senderId === me && !selectedMsg.deleted && (
+                      <button
+                        type="button"
+                        aria-label="Edytuj"
+                        title="Edytuj"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setEditSignal({ id: selectedMsg.id, n: Date.now() });
+                          setSelectedMsgId(null);
+                        }}
+                        className="flex h-10 w-10 items-center justify-center rounded-lg border border-line bg-surface text-muted transition-colors hover:bg-mist hover:text-ink"
+                      >
+                        <TopPencilIcon />
+                      </button>
+                    )}
+                    {selectedMsg.senderId === me && !selectedMsg.deleted && (
+                      <button
+                        type="button"
+                        aria-label="Usuń"
+                        title="Usuń"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const m = selectedMsg;
+                          setTopConfirm({
+                            message: "Usunąć wiadomość?",
+                            confirmLabel: "Usuń",
+                            tone: "danger",
+                            onConfirm: () => {
+                              const fd = new FormData();
+                              fd.set("id", String(m.id));
+                              (isAnon
+                                ? deleteAnonDm
+                                : isChild
+                                  ? deleteChildChatMessage
+                                  : isDm
+                                    ? deleteDm
+                                    : isZrutka
+                                      ? deleteZrutkaMessage
+                                      : deleteMessage
+                              )(fd);
+                              setSelectedMsgId(null);
+                            },
+                          });
+                        }}
+                        className="flex h-10 w-10 items-center justify-center rounded-lg border border-line bg-surface text-danger transition-colors hover:bg-danger-soft"
+                      >
+                        <TopTrashIcon />
+                      </button>
+                    )}
+                    {selectedMsg.text && !selectedMsg.deleted && (
+                      <button
+                        type="button"
+                        aria-label="Kopiuj"
+                        title="Kopiuj"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleCopy(selectedMsg.text);
+                        }}
+                        className="flex h-10 w-10 items-center justify-center rounded-lg border border-line bg-surface text-muted transition-colors hover:bg-mist hover:text-ink"
+                      >
+                        <TopCopyIcon />
+                      </button>
+                    )}
+                  </div>
+                )}
                 <div
                   ref={boxRef}
                   onClick={(e) => {

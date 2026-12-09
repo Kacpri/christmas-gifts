@@ -202,6 +202,7 @@ function MessageBubbleBase({
   const editInputRef = useRef<HTMLInputElement>(null);
   const bubbleRef = useRef<HTMLDivElement>(null);
   const suppressClickRef = useRef(false);
+  const lastTouchAtRef = useRef(0);
   const [hovered, setHovered] = useState(false);
   const isDesktop = useMediaQuery("(min-width: 768px)");
 
@@ -323,25 +324,27 @@ function MessageBubbleBase({
           if (message.deleted || editing) return;
           onBubbleClick?.(message.id);
         }}
-        onContextMenu={
-          canMenu
-            ? (e) => {
-                if (
-                  e.target instanceof HTMLElement &&
-                  e.target.closest("a")
-                ) {
-                  return;
-                }
-                e.preventDefault();
-                setMenu({ x: e.clientX, y: e.clientY });
-              }
-            : undefined
-        }
+        onContextMenu={(e) => {
+          if (Date.now() - lastTouchAtRef.current < 1000) {
+            e.preventDefault();
+            return;
+          }
+          if (!canMenu) return;
+          if (
+            e.target instanceof HTMLElement &&
+            e.target.closest("a")
+          ) {
+            return;
+          }
+          e.preventDefault();
+          setMenu({ x: e.clientX, y: e.clientY });
+        }}
         onTouchStart={
           canTouch
             ? (e) => {
                 const t = e.touches[0];
                 touchOrigin.current = { x: t.clientX, y: t.clientY };
+                lastTouchAtRef.current = Date.now();
                 suppressClickRef.current = false;
                 if (touchTimer.current != null) {
                   window.clearTimeout(touchTimer.current);
