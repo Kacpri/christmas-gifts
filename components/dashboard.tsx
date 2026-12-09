@@ -2286,8 +2286,13 @@ export function Dashboard({
               role="dialog"
               aria-modal="true"
               aria-label="Czaty"
-              className={`relative flex w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl bg-surface shadow-[0_8px_24px_rgba(0,0,0,0.35)] transition-[opacity,visibility] duration-200 ease-out motion-reduce:transition-none h-[66dvh] sm:h-auto sm:max-h-[calc(100dvh-2rem)] sm:rounded-2xl ${chatOpen ? "visible opacity-100" : "invisible opacity-0"}`}
-              style={{ marginBottom: chatKbPadding }}
+              className={`relative flex w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl bg-surface shadow-[0_8px_24px_rgba(0,0,0,0.35)] transition-[opacity,visibility] duration-200 ease-out motion-reduce:transition-none h-[calc(100dvh_-_var(--chat-kb,0px))] sm:h-auto sm:max-h-[calc(100dvh-2rem)] sm:rounded-2xl ${chatOpen ? "visible opacity-100" : "invisible opacity-0"}`}
+              style={
+                {
+                  "--chat-kb": `${chatKbPadding}px`,
+                  marginBottom: chatKbPadding,
+                } as CSSProperties
+              }
             >
               <div className="flex shrink-0 items-center justify-between px-4 pb-1 pt-3">
                 <h2 className="flex items-center gap-2 text-xl font-bold text-[#0f3d24] dark:text-[#7cc99a]">
