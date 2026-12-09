@@ -60,6 +60,7 @@ import { Presence } from "@/components/presence";
 import { Select } from "@/components/select";
 import { createClient } from "@/lib/supabase/client";
 import { formatPrice, plural } from "@/lib/format";
+import { declineName } from "@/lib/declension";
 import { parsePrice } from "@/lib/budget";
 import { useMediaQuery } from "@/lib/use-media-query";
 
@@ -1744,7 +1745,9 @@ function ReservationPill({ reservation }: { reservation: ChildReservation }) {
     >
       {reservation.state === "purchased" ? <CheckIcon /> : <LockIcon />}
       {reservation.state === "purchased" ? "Kupiony" : "Zarezerwowany"}
-      {reservation.reserverName ? ` przez ${reservation.reserverName}` : ""}
+      {reservation.reserverName
+        ? ` przez ${declineName(reservation.reserverName, "gen")}`
+        : ""}
     </span>
   );
 }

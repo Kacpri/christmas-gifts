@@ -50,6 +50,7 @@ import {
 import { Presence } from "@/components/presence";
 import { ScrollToBottomButton } from "@/components/scroll-to-bottom-button";
 import { lastSeenOf, listTimeOf, plural } from "@/lib/format";
+import { declineName, firstWord } from "@/lib/declension";
 import { notify } from "@/lib/notify";
 import { chatPhotoUrl } from "@/lib/chat-photo";
 import { applyReaction } from "@/lib/reactions";
@@ -3300,7 +3301,10 @@ export function ChatsPanel({
                 {selectedItem.kind === "child" && (
                   <p className="text-sm text-[var(--chat-header-sub)]">
                     {selectedItem.isOpener
-                      ? `Piszesz do rodziców ${selectedItem.name}.`
+                      ? `Piszesz do rodziców ${declineName(
+                          firstWord(selectedItem.name),
+                          "gen"
+                        )}.`
                       : selectedItem.isAnon
                         ? "Nie wiesz, kim jest ta osoba."
                         : `Piszesz z ${selectedItem.name}.`}
