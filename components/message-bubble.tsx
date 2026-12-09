@@ -82,6 +82,7 @@ function renderMessageText(text: string) {
         href={match[0]}
         target="_blank"
         rel="noopener noreferrer"
+        onClick={(e) => e.stopPropagation()}
         className="underline"
       >
         {match[0]}
@@ -127,18 +128,18 @@ function TimeTicks({
             }`
       }
     >
+      {timeOf(createdAt)}
       {isOwn && status && (
         <span
           title={label}
           aria-label={label}
-          className={`mr-1 inline-flex ${
+          className={`ml-1 inline-flex ${
             status === "read" ? "text-sky-300" : "text-white/70"
           }`}
         >
           <TicksIcon double={status !== "sent"} />
         </span>
       )}
-      {timeOf(createdAt)}
       {editedAt ? " · edytowano" : ""}
     </span>
   );
@@ -157,6 +158,12 @@ function MessageBubbleBase({
   showTime = true,
   showName = true,
   hasTail = true,
+  pinned = false,
+  highlighted = false,
+  editSignal = null,
+  onBubbleClick,
+  onLongPress,
+  onCopy,
 }: {
   message: ChatMessage;
   isOwn: boolean;
@@ -173,6 +180,12 @@ function MessageBubbleBase({
   showTime?: boolean;
   showName?: boolean;
   hasTail?: boolean;
+  pinned?: boolean;
+  highlighted?: boolean;
+  editSignal?: { id: number; n: number } | null;
+  onBubbleClick?: (id: number) => void;
+  onLongPress?: (message: ChatMessage) => void;
+  onCopy?: (text: string) => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [editValue, setEditValue] = useState("");
@@ -187,6 +200,9 @@ function MessageBubbleBase({
   const touchTimer = useRef<number | null>(null);
   const touchOrigin = useRef<{ x: number; y: number } | null>(null);
   const editInputRef = useRef<HTMLInputElement>(null);
+  const bubbleRef = useRef<HTMLDivElement>(null);
+  const suppressClickRef = useRef(false);
+  const [hovered, setHovered] = useState(false);
   const isDesktop = useMediaQuery("(min-width: 768px)");
 
   useEffect(() => {
@@ -199,6 +215,13 @@ function MessageBubbleBase({
       setEditValue("");
     }
   }, [editState]);
+
+  useEffect(() => {
+    if (editSignal && editSignal.id === message.id) {
+      setEditValue(message.text);
+      setEditing(true);
+    }
+  }, [editSignal, message.id, message.text]);
 
   useEffect(() => {
     if (!menu && !picker) return;
@@ -224,6 +247,40 @@ function MessageBubbleBase({
   }, [picker]);
 
   const canMenu = isOwn && !message.deleted && !editing;
+  const canTouch = !message.deleted && !editing;
+
+  function openPickerAbove() {
+    const el = bubbleRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const W = 212;
+    const H = 42;
+    const c = el.closest(".chat-scroll");
+    const cRect = c
+      ? c.getBoundingClientRect()
+      : {
+          left: 0,
+          right: window.innerWidth,
+          top: 0,
+          bottom: window.innerHeight,
+        };
+    const clamp = (v: number, min: number, max: number) =>
+      Math.max(min, Math.min(v, max));
+    const left = clamp(
+      rect.left + rect.width / 2 - W / 2,
+      cRect.left + 4,
+      Math.max(cRect.left + 4, cRect.right - W - 4)
+    );
+    let top = rect.top - H - 6;
+    if (top < cRect.top + 4) {
+      top = clamp(
+        rect.bottom + 6,
+        cRect.top + 4,
+        Math.max(cRect.top + 4, cRect.bottom - H - 4)
+      );
+    }
+    setPicker({ left, top });
+  }
 
   return (
     <>
@@ -246,7 +303,8 @@ function MessageBubbleBase({
           </p>
         )}
       <div
-        className={`group w-full select-none px-3 pt-1.5 pb-1.5 ${
+        ref={bubbleRef}
+        className={`group relative w-full select-none px-3 pt-1.5 pb-1.5 ${
           isOwn
             ? `bg-accent text-white ${
                 hasTail ? "rounded-[16px_16px_6px_16px]" : "rounded-[16px]"
@@ -254,7 +312,17 @@ function MessageBubbleBase({
             : `border border-[var(--chat-bubble-border)] bg-surface ${
                 hasTail ? "rounded-[16px_16px_16px_6px]" : "rounded-[16px]"
               }`
-        }`}
+        } ${highlighted ? "ring-2 ring-[#14532d]/30 dark:ring-[#7cc99a]/40" : ""}`}
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
+        onClick={() => {
+          if (suppressClickRef.current) {
+            suppressClickRef.current = false;
+            return;
+          }
+          if (message.deleted || editing) return;
+          onBubbleClick?.(message.id);
+        }}
         onContextMenu={
           canMenu
             ? (e) => {
@@ -270,22 +338,25 @@ function MessageBubbleBase({
             : undefined
         }
         onTouchStart={
-          canMenu
+          canTouch
             ? (e) => {
                 const t = e.touches[0];
                 touchOrigin.current = { x: t.clientX, y: t.clientY };
+                suppressClickRef.current = false;
                 if (touchTimer.current != null) {
                   window.clearTimeout(touchTimer.current);
                 }
                 touchTimer.current = window.setTimeout(() => {
                   touchTimer.current = null;
-                  setMenu({ x: t.clientX, y: t.clientY });
+                  suppressClickRef.current = true;
+                  openPickerAbove();
+                  onLongPress?.(message);
                 }, 500);
               }
             : undefined
         }
         onTouchMove={
-          canMenu
+          canTouch
             ? (e) => {
                 if (touchTimer.current == null || !touchOrigin.current) {
                   return;
@@ -303,7 +374,7 @@ function MessageBubbleBase({
             : undefined
         }
         onTouchEnd={
-          canMenu
+          canTouch
             ? () => {
                 if (touchTimer.current != null) {
                   window.clearTimeout(touchTimer.current);
@@ -379,7 +450,10 @@ function MessageBubbleBase({
             {message.imageUrl && (
               <button
                 type="button"
-                onClick={() => setLightbox(true)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setLightbox(true);
+                }}
                 aria-label="Powiększ zdjęcie"
                 className="mb-1 block overflow-hidden rounded-lg"
               >
@@ -417,99 +491,83 @@ function MessageBubbleBase({
                 />
               </p>
             ) : null}
-            <div className="mt-1 flex items-center justify-end gap-1">
-              {canMenu && (
+            {isDesktop && (hovered || pinned) && (
+              <div
+                className={`absolute top-1/2 flex -translate-y-1/2 items-center gap-0.5 ${
+                  isOwn ? "right-full pr-1.5" : "left-full pl-1.5"
+                }`}
+              >
+                {canMenu && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      setMenu({ x: rect.right - 112, y: rect.bottom + 6 });
+                    }}
+                    aria-label="Opcje wiadomości"
+                    title="Opcje wiadomości"
+                    className="flex h-7 w-7 items-center justify-center rounded-full text-[#4a5c50] transition-colors hover:bg-icon-hover hover:text-ink dark:text-muted"
+                  >
+                    <DotsIcon />
+                  </button>
+                )}
+                {onReply && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onReply(message);
+                    }}
+                    aria-label="Odpowiedz"
+                    title="Odpowiedz"
+                    className="flex h-7 w-7 items-center justify-center rounded-full text-[#4a5c50] transition-colors hover:bg-icon-hover hover:text-ink dark:text-muted"
+                  >
+                    <ReplyIcon />
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
                     const rect = e.currentTarget.getBoundingClientRect();
-                    setMenu({ x: rect.right - 112, y: rect.bottom + 6 });
-                  }}
-                  onTouchStart={(e) => e.stopPropagation()}
-                  onTouchMove={(e) => e.stopPropagation()}
-                  onTouchEnd={(e) => e.stopPropagation()}
-                  aria-label="Opcje wiadomości"
-                  title="Opcje wiadomości"
-                  className={`-my-1 flex h-6 w-6 items-center justify-center rounded text-white/60 hover:text-white ${
-                    isDesktop
-                      ? "opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-                      : "opacity-100"
-                  }`}
-                >
-                  <DotsIcon />
-                </button>
-              )}
-              {isDesktop && onReply && (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onReply(message);
-                  }}
-                  aria-label="Odpowiedz"
-                  title="Odpowiedz"
-                  className={`-my-1 flex h-6 w-6 items-center justify-center rounded opacity-0 group-hover:opacity-100 focus-visible:opacity-100 ${
-                    isOwn
-                      ? "text-white/60 hover:text-white"
-                      : "text-faint hover:text-ink"
-                  }`}
-                >
-                  <ReplyIcon />
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  const rect = e.currentTarget.getBoundingClientRect();
-                  const W = 212;
-                  const H = 42;
-                  const c = e.currentTarget.closest(".chat-scroll");
-                  const cRect = c
-                    ? c.getBoundingClientRect()
-                    : {
-                        left: 0,
-                        right: window.innerWidth,
-                        top: 0,
-                        bottom: window.innerHeight,
-                      };
-                  const clamp = (v: number, min: number, max: number) =>
-                    Math.max(min, Math.min(v, max));
-                  let left = isOwn ? rect.right - W : rect.left;
-                  left = clamp(
-                    left,
-                    cRect.left + 4,
-                    Math.max(cRect.left + 4, cRect.right - W - 4)
-                  );
-                  let top = rect.bottom + 6;
-                  if (top + H > cRect.bottom - 4) {
-                    top = clamp(
-                      rect.top - H - 6,
-                      cRect.top + 4,
-                      Math.max(cRect.top + 4, cRect.bottom - H - 4)
+                    const W = 212;
+                    const H = 42;
+                    const c = e.currentTarget.closest(".chat-scroll");
+                    const cRect = c
+                      ? c.getBoundingClientRect()
+                      : {
+                          left: 0,
+                          right: window.innerWidth,
+                          top: 0,
+                          bottom: window.innerHeight,
+                        };
+                    const clamp = (v: number, min: number, max: number) =>
+                      Math.max(min, Math.min(v, max));
+                    let left = isOwn ? rect.right - W : rect.left;
+                    left = clamp(
+                      left,
+                      cRect.left + 4,
+                      Math.max(cRect.left + 4, cRect.right - W - 4)
                     );
-                  }
-                  setPicker({ left, top });
-                }}
-                onTouchStart={(e) => e.stopPropagation()}
-                onTouchMove={(e) => e.stopPropagation()}
-                onTouchEnd={(e) => e.stopPropagation()}
-                aria-label="Dodaj reakcję"
-                title="Dodaj reakcję"
-                className={`-my-1 flex h-6 w-6 items-center justify-center rounded ${
-                  isOwn
-                    ? "text-white/60 hover:text-white"
-                    : "text-faint hover:text-ink"
-                } ${
-                  isDesktop
-                    ? "opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-                    : "opacity-100"
-                }`}
-              >
-                <SmileyIcon />
-              </button>
-            </div>
+                    let top = rect.bottom + 6;
+                    if (top + H > cRect.bottom - 4) {
+                      top = clamp(
+                        rect.top - H - 6,
+                        cRect.top + 4,
+                        Math.max(cRect.top + 4, cRect.bottom - H - 4)
+                      );
+                    }
+                    setPicker({ left, top });
+                  }}
+                  aria-label="Dodaj reakcję"
+                  title="Dodaj reakcję"
+                  className="flex h-7 w-7 items-center justify-center rounded-full text-[#4a5c50] transition-colors hover:bg-icon-hover hover:text-ink dark:text-muted"
+                >
+                  <SmileyIcon />
+                </button>
+              </div>
+            )}
           </>
         )}
       </div>
@@ -571,6 +629,18 @@ function MessageBubbleBase({
               >
                 Edytuj
               </button>
+              {message.text && (
+                <button
+                  type="button"
+                  className="block w-full px-3 py-1.5 text-left hover:bg-sage-150"
+                  onClick={() => {
+                    setMenu(null);
+                    onCopy?.(message.text);
+                  }}
+                >
+                  Kopiuj
+                </button>
+              )}
               <form
                 onSubmit={(e) => {
                   e.preventDefault();

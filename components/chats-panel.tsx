@@ -40,6 +40,7 @@ import {
 } from "@/app/actions";
 import { Avatar } from "@/components/avatar";
 import { BottomSheet } from "@/components/bottom-sheet";
+import { ConfirmDialog, type ConfirmState } from "@/components/confirm-dialog";
 import {
   DateSeparator,
   MessageBubble,
@@ -307,6 +308,85 @@ function TagPillIcon({ tag, size = 12 }: { tag: Tag; size?: number }) {
       <path d="M9 10h.01" />
       <path d="M15 10h.01" />
       <path d="M12 2a8 8 0 0 0-8 8v12l3-3 2.5 2.5L12 19l2.5 2.5L17 19l3 3V10a8 8 0 0 0-8-8z" />
+    </svg>
+  );
+}
+
+function TopReplyIcon() {
+  return (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <polyline points="9 17 4 12 9 7" />
+      <path d="M20 18v-2a4 4 0 0 0-4-4H4" />
+    </svg>
+  );
+}
+
+function TopPencilIcon() {
+  return (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+      <path d="m15 5 4 4" />
+    </svg>
+  );
+}
+
+function TopTrashIcon() {
+  return (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M3 6h18" />
+      <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+      <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+      <line x1="10" x2="10" y1="11" y2="17" />
+      <line x1="14" x2="14" y1="11" y2="17" />
+    </svg>
+  );
+}
+
+function TopCopyIcon() {
+  return (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+      <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
     </svg>
   );
 }
@@ -675,6 +755,15 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
   const useMobileLayout = !isDesktop;
   const boxRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
+  const [pinnedMsgId, setPinnedMsgId] = useState<number | null>(null);
+  const [selectedMsgId, setSelectedMsgId] = useState<number | null>(null);
+  const [editSignal, setEditSignal] = useState<{
+    id: number;
+    n: number;
+  } | null>(null);
+  const [topConfirm, setTopConfirm] = useState<ConfirmState | null>(null);
+  const [copyToast, setCopyToast] = useState(false);
+  const copyToastTimer = useRef<number | null>(null);
 
   useImperativeHandle(
     ref,
@@ -2465,6 +2554,12 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
     setValue(selectedKey ? loadDraft(me, selectedKey) : "");
   }, [selectedKey, me]);
 
+  useEffect(() => {
+    setPinnedMsgId(null);
+    setSelectedMsgId(null);
+    setEditSignal(null);
+  }, [selectedKey]);
+
   useLayoutEffect(() => {
     const el = composerRef.current;
     if (!el) return;
@@ -2947,6 +3042,37 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
     return "Anonim";
   }
 
+  const handleBubbleClick = useCallback(
+    (id: number) => {
+      if (isDesktop) {
+        setPinnedMsgId((p) => (p === id ? null : id));
+      } else {
+        setSelectedMsgId((s) => (s === id ? null : id));
+      }
+    },
+    [isDesktop]
+  );
+
+  const handleLongPress = useCallback((m: ChatMessage) => {
+    setSelectedMsgId(m.id);
+  }, []);
+
+  const handleCopy = useCallback((text: string) => {
+    navigator.clipboard
+      .writeText(text)
+      .then(() => {
+        setCopyToast(true);
+        if (copyToastTimer.current != null) {
+          window.clearTimeout(copyToastTimer.current);
+        }
+        copyToastTimer.current = window.setTimeout(
+          () => setCopyToast(false),
+          1600
+        );
+      })
+      .catch(() => undefined);
+  }, []);
+
   if (lateJoiner) {
     return (
       <p className="mt-1 text-sm text-muted">
@@ -3086,8 +3212,11 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
         : "Czat uczestników zrzutki.";
   }
 
+  const selectedMsg =
+    selectedItem?.messages.find((m) => m.id === selectedMsgId) ?? null;
+
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3">
+    <div className="relative flex min-h-0 flex-1 flex-col gap-3">
       <div
         className={`mt-3 flex min-h-0 flex-1 flex-col gap-4 ${
           useMobileLayout ? "" : "flex-row"
@@ -3377,9 +3506,91 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
                   )}
                 </div>
               </div>
+              {useMobileLayout && selectedMsg && (
+                <div className="flex items-center gap-1 px-1">
+                  <button
+                    type="button"
+                    aria-label="Odpowiedz"
+                    title="Odpowiedz"
+                    onClick={() => {
+                      handleReply(selectedMsg);
+                      setSelectedMsgId(null);
+                    }}
+                    className="flex h-10 w-10 items-center justify-center rounded-lg border border-line bg-surface text-muted transition-colors hover:bg-mist hover:text-ink"
+                  >
+                    <TopReplyIcon />
+                  </button>
+                  {selectedMsg.senderId === me && !selectedMsg.deleted && (
+                    <button
+                      type="button"
+                      aria-label="Edytuj"
+                      title="Edytuj"
+                      onClick={() =>
+                        setEditSignal({ id: selectedMsg.id, n: Date.now() })
+                      }
+                      className="flex h-10 w-10 items-center justify-center rounded-lg border border-line bg-surface text-muted transition-colors hover:bg-mist hover:text-ink"
+                    >
+                      <TopPencilIcon />
+                    </button>
+                  )}
+                  {selectedMsg.senderId === me && !selectedMsg.deleted && (
+                    <button
+                      type="button"
+                      aria-label="Usuń"
+                      title="Usuń"
+                      onClick={() => {
+                        const m = selectedMsg;
+                        setTopConfirm({
+                          message: "Usunąć wiadomość?",
+                          confirmLabel: "Usuń",
+                          tone: "danger",
+                          onConfirm: () => {
+                            const fd = new FormData();
+                            fd.set("id", String(m.id));
+                            (isAnon
+                              ? deleteAnonDm
+                              : isChild
+                                ? deleteChildChatMessage
+                                : isDm
+                                  ? deleteDm
+                                  : isZrutka
+                                    ? deleteZrutkaMessage
+                                    : deleteMessage
+                            )(fd);
+                            setSelectedMsgId(null);
+                          },
+                        });
+                      }}
+                      className="flex h-10 w-10 items-center justify-center rounded-lg border border-line bg-surface text-danger transition-colors hover:bg-danger-soft"
+                    >
+                      <TopTrashIcon />
+                    </button>
+                  )}
+                  {selectedMsg.text && !selectedMsg.deleted && (
+                    <button
+                      type="button"
+                      aria-label="Kopiuj"
+                      title="Kopiuj"
+                      onClick={() => handleCopy(selectedMsg.text)}
+                      className="flex h-10 w-10 items-center justify-center rounded-lg border border-line bg-surface text-muted transition-colors hover:bg-mist hover:text-ink"
+                    >
+                      <TopCopyIcon />
+                    </button>
+                  )}
+                </div>
+              )}
               <div className="relative min-h-0 flex-1">
                 <div
                   ref={boxRef}
+                  onClick={(e) => {
+                    if (
+                      !(e.target instanceof HTMLElement) ||
+                      !e.target.closest("[data-msg-id]")
+                    ) {
+                      setSelectedMsgId(null);
+                    }
+                  }}
+                  onScroll={() => setSelectedMsgId(null)}
                   className="chat-scroll chat-fade flex h-full min-h-0 flex-col overflow-y-auto overscroll-contain rounded-[14px] bg-[#eef5f0] px-3 py-4 dark:bg-sage-100"
                 >
                 <div className="mt-auto flex flex-col">
@@ -3437,6 +3648,12 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
                           showTime={!nextInGroup}
                           showName={!inGroup}
                           hasTail={!nextInGroup}
+                          pinned={pinnedMsgId === m.id}
+                          highlighted={selectedMsgId === m.id}
+                          editSignal={editSignal}
+                          onBubbleClick={handleBubbleClick}
+                          onLongPress={handleLongPress}
+                          onCopy={handleCopy}
                           onToggleReaction={handleToggleReaction}
                           onReply={handleReply}
                           onQuoteClick={handleQuoteClick}
@@ -3778,6 +3995,12 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
             </button>
           </div>
         </Presence>
+      )}
+      <ConfirmDialog state={topConfirm} onClose={() => setTopConfirm(null)} />
+      {copyToast && (
+        <div className="pointer-events-none absolute bottom-4 left-1/2 z-[80] -translate-x-1/2 rounded-full bg-ink px-3.5 py-1.5 text-sm font-medium text-surface shadow-lg">
+          Skopiowano
+        </div>
       )}
     </div>
   );

@@ -2288,7 +2288,7 @@ export function Dashboard({
               role="dialog"
               aria-modal="true"
               aria-label="Czaty"
-              className={`relative flex w-full flex-col overflow-hidden rounded-t-2xl bg-surface shadow-[0_8px_24px_rgba(0,0,0,0.35)] transition-[opacity,visibility] duration-200 ease-out motion-reduce:transition-none h-[calc(100dvh_-_var(--chat-kb,0px))] sm:h-[min(720px,86vh)] sm:w-[min(960px,92vw)] sm:rounded-2xl ${chatOpen ? "visible opacity-100" : "invisible opacity-0"}`}
+              className={`relative flex w-full flex-col overflow-hidden rounded-t-2xl bg-surface shadow-[0_8px_24px_rgba(0,0,0,0.35)] transition-[opacity,transform,visibility] duration-200 ease-out motion-reduce:transition-none h-[calc(100dvh_-_var(--chat-kb,0px))] sm:h-[min(720px,86vh)] sm:w-[min(960px,92vw)] sm:rounded-2xl ${chatOpen ? "visible translate-y-0 scale-100 opacity-100" : "invisible translate-y-full opacity-0 sm:translate-y-2 sm:scale-[0.98]"}`}
               style={
                 {
                   "--chat-kb": `${chatKbPadding}px`,
@@ -2306,16 +2306,15 @@ export function Dashboard({
                     type="button"
                     onClick={() => chatsPanelRef.current?.openNewChat()}
                     aria-label="Nowy czat"
-                    title="Nowy czat"
-                    className="flex h-10 w-10 items-center justify-center rounded-lg text-muted transition-colors duration-150 hover:bg-mist hover:text-ink"
+                    className="flex h-9 items-center gap-1.5 rounded-full bg-accent px-3.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-accent/90"
                   >
                     <svg
-                      width="20"
-                      height="20"
+                      width="16"
+                      height="16"
                       viewBox="0 0 24 24"
                       fill="none"
                       stroke="currentColor"
-                      strokeWidth="2"
+                      strokeWidth="2.2"
                       strokeLinecap="round"
                       strokeLinejoin="round"
                       aria-hidden
@@ -2323,13 +2322,14 @@ export function Dashboard({
                       <path d="M12 5v14" />
                       <path d="M5 12h14" />
                     </svg>
+                    Nowy czat
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setChatOpen(false)}
-                    aria-label="Zamknij czaty"
-                    className="flex h-10 w-10 items-center justify-center rounded-lg text-muted transition-colors duration-150 hover:bg-mist hover:text-ink"
-                  >
+                <button
+                  type="button"
+                  onClick={() => setChatOpen(false)}
+                  aria-label="Zamknij czaty"
+                  className="flex h-10 w-10 items-center justify-center rounded-lg text-muted transition duration-200 hover:rotate-90 hover:bg-mist hover:text-ink"
+                >
                     <svg
                       width="20"
                       height="20"
