@@ -28,8 +28,8 @@ export default async function Home() {
   const [
     { data: profile },
     { data: participants },
-    { data: myWishes },
-    { data: myTheme },
+    { data: allWishRows },
+    { data: allThemeRows },
     { data: myAssignments },
     { data: myAsDrawee },
     { data: myMessages },
@@ -51,6 +51,25 @@ export default async function Home() {
     { data: groupChatRows },
     { data: groupChatMemberRows },
     { data: playlistTrackRows },
+    { data: lotteryActiveData },
+    { data: groupMessagesData },
+    { data: statusRows },
+    { data: reportRows },
+    { data: spotifyAccount },
+    { data: lotteryReactionRows },
+    { data: groupReactionRows },
+    { data: dmReactionRows },
+    { data: anonReactionRows },
+    { data: childConvRows },
+    { data: childMsgRows },
+    { data: childReadRows },
+    { data: childReactionRows },
+    { data: zrutkaMsgRows },
+    { data: zrutkaReadRows },
+    { data: zrutkaReactionRows },
+    { data: groupChatMsgRows },
+    { data: groupChatReadRows },
+    { data: groupChatReactionRows },
   ] = await Promise.all([
     supabase
       .from("profiles")
@@ -65,10 +84,9 @@ export default async function Home() {
       .order("full_name"),
     supabase
       .from("wishes")
-      .select("id, text, link, price")
-      .eq("user_id", user.id)
+      .select("id, user_id, text, link, price")
       .order("pos"),
-    supabase.from("themes").select("theme").eq("user_id", user.id).maybeSingle(),
+    supabase.from("themes").select("user_id, theme"),
     supabase
       .from("assignments")
       .select("lottery_type, drawee_id")
@@ -157,7 +175,84 @@ export default async function Home() {
         "id, user_id, track_id, name, artists, track_url, duration_ms, cover_path, status, added_at, profiles(full_name, avatar_path, avatar_updated_at, oauth_avatar_url)"
       )
       .order("added_at"),
+    supabase.rpc("lottery_active"),
+    supabase
+      .from("group_messages")
+      .select(
+        "id, sender_id, text, image_path, image_width, image_height, reply_to_id, created_at, edited_at, deleted_at"
+      )
+      .order("created_at"),
+    supabase.rpc("participant_status"),
+    supabase
+      .from("error_reports")
+      .select("id, description, created_at, user_id, screenshot_path")
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("spotify_accounts")
+      .select("display_name")
+      .eq("user_id", user.id)
+      .maybeSingle(),
+    supabase
+      .from("message_reactions")
+      .select("message_id, user_id, emoji"),
+    supabase
+      .from("group_message_reactions")
+      .select("message_id, user_id, emoji"),
+    supabase
+      .from("dm_message_reactions")
+      .select("message_id, user_id, emoji"),
+    supabase
+      .from("anon_dm_message_reactions")
+      .select("message_id, user_id, emoji"),
+    supabase
+      .from("child_chat_conversations")
+      .select("id, child_id, user_id"),
+    supabase
+      .from("child_chat_messages")
+      .select(
+        "id, conversation_id, sender_id, text, image_path, image_width, image_height, reply_to_id, created_at, edited_at, deleted_at"
+      )
+      .order("created_at"),
+    supabase
+      .from("child_chat_reads")
+      .select("user_id, conversation_id, last_read_at")
+      .eq("user_id", user.id),
+    supabase
+      .from("child_chat_message_reactions")
+      .select("message_id, user_id, emoji"),
+    supabase
+      .from("zrutka_chat_messages")
+      .select(
+        "id, zrutka_id, sender_id, text, image_path, image_width, image_height, reply_to_id, created_at, edited_at, deleted_at"
+      )
+      .order("created_at"),
+    supabase
+      .from("zrutka_chat_reads")
+      .select("zrutka_id, last_read_at")
+      .eq("user_id", user.id),
+    supabase
+      .from("zrutka_chat_message_reactions")
+      .select("message_id, user_id, emoji"),
+    supabase
+      .from("group_chat_messages")
+      .select(
+        "id, group_chat_id, sender_id, text, image_path, image_width, image_height, reply_to_id, created_at, edited_at, deleted_at"
+      )
+      .order("created_at"),
+    supabase
+      .from("group_chat_reads")
+      .select("group_chat_id, last_read_at")
+      .eq("user_id", user.id),
+    supabase
+      .from("group_chat_message_reactions")
+      .select("message_id, user_id, emoji"),
   ]);
+
+  const myWishes = (allWishRows ?? [])
+    .filter((w) => w.user_id === user.id)
+    .map((w) => ({ id: w.id, text: w.text, link: w.link, price: w.price }));
+  const myTheme =
+    (allThemeRows ?? []).find((t) => t.user_id === user.id) ?? null;
 
   const lotteryDone = (myAssignments?.length ?? 0) === 2;
   const isReady = profile?.is_ready ?? false;
@@ -308,7 +403,6 @@ export default async function Home() {
     };
   });
 
-  const { data: lotteryActiveData } = await supabase.rpc("lottery_active");
   const lotteryActive = lotteryActiveData === true;
   const isLateJoiner = !lotteryDone && lotteryActive;
 
@@ -334,32 +428,12 @@ export default async function Home() {
   let spotifyDisplayName: string | null = null;
   let spotifyLinked = false;
   if (profile?.is_organizer) {
-    const [
-      { data: themesData },
-      { data: wishRows },
-      { data: statusRows },
-      { data: reportRows },
-      { data: spotifyAccount },
-    ] = await Promise.all([
-      supabase.from("themes").select("user_id, theme"),
-      supabase.from("wishes").select("user_id"),
-      supabase.rpc("participant_status"),
-      supabase
-        .from("error_reports")
-        .select("id, description, created_at, user_id, screenshot_path")
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("spotify_accounts")
-        .select("display_name")
-        .eq("user_id", user.id)
-        .maybeSingle(),
-    ]);
     const themeTextById = new Map(
-      (themesData ?? []).map((t) => [t.user_id as string, t.theme as string])
+      (allThemeRows ?? []).map((t) => [t.user_id as string, t.theme as string])
     );
     const themeIds = new Set(themeTextById.keys());
     const wishCountById = new Map<string, number>();
-    for (const w of wishRows ?? []) {
+    for (const w of allWishRows ?? []) {
       wishCountById.set(w.user_id, (wishCountById.get(w.user_id) ?? 0) + 1);
     }
     const inLotteryById = new Map<string, boolean>();
@@ -451,12 +525,6 @@ export default async function Home() {
   );
   const myTrackCount = playlistTracks.filter((t) => t.isMine).length;
 
-  const { data: groupMessagesData } = await supabase
-    .from("group_messages")
-    .select(
-      "id, sender_id, text, image_path, image_width, image_height, reply_to_id, created_at, edited_at, deleted_at"
-    )
-    .order("created_at");
   const groupMessages = (groupMessagesData ?? []) as {
     id: number;
     sender_id: string;
@@ -470,43 +538,6 @@ export default async function Home() {
     deleted_at: string | null;
   }[];
 
-  const myMessageIds = (myMessages ?? []).map((m) => m.id);
-  const myDmMessageIds = (myDmMessages ?? []).map((m) => m.id);
-  const groupMessageIds = groupMessages.map((m) => m.id);
-  const myAnonMessageIds = (myAnonMessages ?? []).map(
-    (m: { id: number }) => m.id
-  );
-  const [
-    { data: lotteryReactionRows },
-    { data: groupReactionRows },
-    { data: dmReactionRows },
-    { data: anonReactionRows },
-  ] = await Promise.all([
-    myMessageIds.length > 0
-      ? supabase
-          .from("message_reactions")
-          .select("message_id, user_id, emoji")
-          .in("message_id", myMessageIds)
-      : Promise.resolve({ data: [] as { message_id: number; user_id: string; emoji: string }[] }),
-    groupMessageIds.length > 0
-      ? supabase
-          .from("group_message_reactions")
-          .select("message_id, user_id, emoji")
-          .in("message_id", groupMessageIds)
-      : Promise.resolve({ data: [] as { message_id: number; user_id: string; emoji: string }[] }),
-    myDmMessageIds.length > 0
-      ? supabase
-          .from("dm_message_reactions")
-          .select("message_id, user_id, emoji")
-          .in("message_id", myDmMessageIds)
-      : Promise.resolve({ data: [] as { message_id: number; user_id: string; emoji: string }[] }),
-    myAnonMessageIds.length > 0
-      ? supabase
-          .from("anon_dm_message_reactions")
-          .select("message_id, user_id, emoji")
-          .in("message_id", myAnonMessageIds)
-      : Promise.resolve({ data: [] as { message_id: number; user_id: string; emoji: string }[] }),
-  ]);
   const lotteryReactionsByMsg = reactionRowsByMessage(lotteryReactionRows);
   const groupReactionsByMsg = reactionRowsByMessage(groupReactionRows);
   const dmReactionsByMsg = reactionRowsByMessage(dmReactionRows);
@@ -520,42 +551,23 @@ export default async function Home() {
   if (lotteryDone) {
     const listDrawee = myAssignments!.find((a) => a.lottery_type === 1)!;
     const themeDrawee = myAssignments!.find((a) => a.lottery_type === 2)!;
-    const draweeIds = [listDrawee.drawee_id, themeDrawee.drawee_id];
 
-    const [
-      { data: drawees },
-      { data: draweeWishes },
-      { data: draweeThemes },
-    ] = await Promise.all([
-      supabase
-        .from("profiles")
-        .select("id, full_name, avatar_path, avatar_updated_at, oauth_avatar_url")
-        .in("id", draweeIds),
-      supabase
-        .from("wishes")
-        .select("id, user_id, text, link, price")
-        .in("user_id", draweeIds)
-        .order("pos"),
-      supabase.from("themes").select("user_id, theme").in("user_id", draweeIds),
-    ]);
-
-    const nameOf = (id: string) =>
-      drawees?.find((p) => p.id === id)?.full_name ?? "??";
-    const avatarOf = (id: string) =>
-      avatarUrlOf(drawees?.find((p) => p.id === id));
+    const nameOf = (id: string) => nameById.get(id) ?? "??";
+    const avatarOf = (id: string) => avatarById.get(id) ?? null;
     listGift = {
       person: nameOf(listDrawee.drawee_id),
       avatarUrl: avatarOf(listDrawee.drawee_id),
-      wishes: (draweeWishes ?? []).filter(
-        (w) => w.user_id === listDrawee.drawee_id
-      ),
+      wishes: (allWishRows ?? [])
+        .filter((w) => w.user_id === listDrawee.drawee_id)
+        .map((w) => ({ id: w.id, text: w.text, link: w.link, price: w.price })),
     };
     themeGift = {
       person: nameOf(themeDrawee.drawee_id),
       avatarUrl: avatarOf(themeDrawee.drawee_id),
       theme:
-        draweeThemes?.find((t) => t.user_id === themeDrawee.drawee_id)
-          ?.theme ?? "",
+        (allThemeRows ?? []).find(
+          (t) => t.user_id === themeDrawee.drawee_id
+        )?.theme ?? "",
     };
 
     const threadKeyOf = (
@@ -758,49 +770,11 @@ export default async function Home() {
     };
   });
 
-  const myChildIds = (childParentRows ?? [])
-    .filter((p) => p.user_id === user.id)
-    .map((p) => p.child_id);
-  const { data: childConvRows } =
-    myChildIds.length > 0
-      ? await supabase
-          .from("child_chat_conversations")
-          .select("id, child_id, user_id")
-          .or(`user_id.eq.${user.id},child_id.in.(${myChildIds.join(",")})`)
-      : await supabase
-          .from("child_chat_conversations")
-          .select("id, child_id, user_id")
-          .eq("user_id", user.id);
   const childConvs = (childConvRows ?? []) as {
     id: number;
     child_id: number;
     user_id: string;
   }[];
-  const childConvIds = childConvs.map((c) => c.id);
-  const [
-    { data: childMsgRows },
-    { data: childReadRows },
-    { data: childReactionRows },
-  ] = await Promise.all([
-    childConvIds.length > 0
-      ? supabase
-          .from("child_chat_messages")
-          .select(
-            "id, conversation_id, sender_id, text, image_path, image_width, image_height, reply_to_id, created_at, edited_at, deleted_at"
-          )
-          .in("conversation_id", childConvIds)
-          .order("created_at")
-      : Promise.resolve({ data: [] as unknown[] }),
-    childConvIds.length > 0
-      ? supabase
-          .from("child_chat_reads")
-          .select("user_id, conversation_id, last_read_at")
-          .in("conversation_id", childConvIds)
-      : Promise.resolve({ data: [] as unknown[] }),
-    supabase
-      .from("child_chat_message_reactions")
-      .select("message_id, user_id, emoji"),
-  ]);
   const childMsgsAll = (childMsgRows ?? []) as {
     id: number;
     conversation_id: number;
@@ -929,32 +903,6 @@ export default async function Home() {
     zrutkaMembers.filter((m) => m.user_id === user.id).map((m) => m.zrutka_id)
   );
   const myZrutkaRows = zrutkas.filter((z) => myZrutkaIds.has(z.id));
-  const myZrutkaIdList = myZrutkaRows.map((z) => z.id);
-  const [
-    { data: zrutkaMsgRows },
-    { data: zrutkaReadRows },
-    { data: zrutkaReactionRows },
-  ] = await Promise.all([
-    myZrutkaIdList.length > 0
-      ? supabase
-          .from("zrutka_chat_messages")
-          .select(
-            "id, zrutka_id, sender_id, text, image_path, image_width, image_height, reply_to_id, created_at, edited_at, deleted_at"
-          )
-          .in("zrutka_id", myZrutkaIdList)
-          .order("created_at")
-      : Promise.resolve({ data: [] as unknown[] }),
-    myZrutkaIdList.length > 0
-      ? supabase
-          .from("zrutka_chat_reads")
-          .select("zrutka_id, last_read_at")
-          .eq("user_id", user.id)
-          .in("zrutka_id", myZrutkaIdList)
-      : Promise.resolve({ data: [] as unknown[] }),
-    supabase
-      .from("zrutka_chat_message_reactions")
-      .select("message_id, user_id, emoji"),
-  ]);
   const zrutkaMsgsAll = (zrutkaMsgRows ?? []) as {
     id: number;
     zrutka_id: number;
@@ -1026,32 +974,6 @@ export default async function Home() {
       .map((m) => m.group_chat_id)
   );
   const myGroupChatRows = groupChats.filter((g) => myGroupChatIds.has(g.id));
-  const myGroupChatIdList = myGroupChatRows.map((g) => g.id);
-  const [
-    { data: groupChatMsgRows },
-    { data: groupChatReadRows },
-    { data: groupChatReactionRows },
-  ] = await Promise.all([
-    myGroupChatIdList.length > 0
-      ? supabase
-          .from("group_chat_messages")
-          .select(
-            "id, group_chat_id, sender_id, text, image_path, image_width, image_height, reply_to_id, created_at, edited_at, deleted_at"
-          )
-          .in("group_chat_id", myGroupChatIdList)
-          .order("created_at")
-      : Promise.resolve({ data: [] as unknown[] }),
-    myGroupChatIdList.length > 0
-      ? supabase
-          .from("group_chat_reads")
-          .select("group_chat_id, last_read_at")
-          .eq("user_id", user.id)
-          .in("group_chat_id", myGroupChatIdList)
-      : Promise.resolve({ data: [] as unknown[] }),
-    supabase
-      .from("group_chat_message_reactions")
-      .select("message_id, user_id, emoji"),
-  ]);
   const groupChatMsgsAll = (groupChatMsgRows ?? []) as {
     id: number;
     group_chat_id: number;
