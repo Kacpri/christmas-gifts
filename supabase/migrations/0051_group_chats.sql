@@ -1,8 +1,13 @@
 -- v12: czaty grupowe (własne grupy z wybranymi osobami)
 -- Wzorzec: czat zrzutki (0049). Nazwy nadawców widoczne (bez anonimowości).
 -- Odejście twórcy usuwa całą grupę (trigger).
+--
+-- WAŻNE: najpierw tworzymy WSZYSTKIE tabele, dopiero potem polityki RLS,
+-- bo polityki wzajemnie się odwołują (np. group_chats_select_member ->
+-- group_chat_members). CREATE POLICY waliduje odwołania do tabel.
 
--- 1) grupy
+-- 1) tabele
+
 create table if not exists public.group_chats (
   id bigint generated always as identity primary key,
   name text not null check (char_length(name) between 1 and 40),
@@ -10,33 +15,6 @@ create table if not exists public.group_chats (
   created_at timestamptz not null default now()
 );
 
-alter table public.group_chats enable row level security;
-
--- widzą członkowie (i twórca)
-drop policy if exists "group_chats_select_member" on public.group_chats;
-create policy "group_chats_select_member" on public.group_chats
-  for select to authenticated
-  using (
-    creator_id = auth.uid()
-    or exists (
-      select 1 from public.group_chat_members m
-      where m.group_chat_id = group_chats.id and m.user_id = auth.uid()
-    )
-  );
-
--- tworzy każdy, jako własna grupa
-drop policy if exists "group_chats_insert_own" on public.group_chats;
-create policy "group_chats_insert_own" on public.group_chats
-  for insert to authenticated
-  with check (creator_id = auth.uid());
-
--- usuwa tylko twórca
-drop policy if exists "group_chats_delete_creator" on public.group_chats;
-create policy "group_chats_delete_creator" on public.group_chats
-  for delete to authenticated
-  using (creator_id = auth.uid());
-
--- 2) członkowie
 create table if not exists public.group_chat_members (
   group_chat_id bigint not null references public.group_chats (id) on delete cascade,
   user_id uuid not null references public.profiles (id) on delete cascade,
@@ -47,60 +25,6 @@ create table if not exists public.group_chat_members (
 create index if not exists group_chat_members_user_idx
   on public.group_chat_members (user_id);
 
-alter table public.group_chat_members enable row level security;
-
--- składy grup widoczne dla wszystkich uczestników (wzorzec zrutka_members)
-drop policy if exists "group_chat_members_select_all" on public.group_chat_members;
-create policy "group_chat_members_select_all" on public.group_chat_members
-  for select to authenticated using (true);
-
--- dodaje tylko twórca grupy
-drop policy if exists "group_chat_members_insert_creator" on public.group_chat_members;
-create policy "group_chat_members_insert_creator" on public.group_chat_members
-  for insert to authenticated
-  with check (
-    exists (
-      select 1 from public.group_chats g
-      where g.id = group_chat_id and g.creator_id = auth.uid()
-    )
-  );
-
--- usuwa twórca (czyjeś) albo członek sam (odejście)
-drop policy if exists "group_chat_members_delete" on public.group_chat_members;
-create policy "group_chat_members_delete" on public.group_chat_members
-  for delete to authenticated
-  using (
-    user_id = auth.uid()
-    or exists (
-      select 1 from public.group_chats g
-      where g.id = group_chat_id and g.creator_id = auth.uid()
-    )
-  );
-
--- odejście twórcy usuwa grupę (kaskada usuwa resztę)
-create or replace function public.group_chat_creator_left()
-returns trigger
-language plpgsql
-security definer
-set search_path = public
-as $$
-begin
-  if old.user_id = (
-    select g.creator_id from public.group_chats g
-    where g.id = old.group_chat_id
-  ) then
-    delete from public.group_chats where id = old.group_chat_id;
-  end if;
-  return old;
-end;
-$$;
-
-drop trigger if exists group_chat_creator_left on public.group_chat_members;
-create trigger group_chat_creator_left
-  after delete on public.group_chat_members
-  for each row execute function public.group_chat_creator_left();
-
--- 3) wiadomości
 create table if not exists public.group_chat_messages (
   id bigint generated always as identity primary key,
   group_chat_id bigint not null references public.group_chats (id) on delete cascade,
@@ -118,36 +42,6 @@ create table if not exists public.group_chat_messages (
 create index if not exists group_chat_messages_group_idx
   on public.group_chat_messages (group_chat_id, created_at);
 
-alter table public.group_chat_messages enable row level security;
-
-drop policy if exists "group_chat_messages_select_member" on public.group_chat_messages;
-create policy "group_chat_messages_select_member" on public.group_chat_messages
-  for select to authenticated
-  using (
-    exists (
-      select 1 from public.group_chat_members m
-      where m.group_chat_id = group_chat_id and m.user_id = auth.uid()
-    )
-  );
-
-drop policy if exists "group_chat_messages_insert_member" on public.group_chat_messages;
-create policy "group_chat_messages_insert_member" on public.group_chat_messages
-  for insert to authenticated
-  with check (
-    sender_id = auth.uid()
-    and exists (
-      select 1 from public.group_chat_members m
-      where m.group_chat_id = group_chat_id and m.user_id = auth.uid()
-    )
-  );
-
-drop policy if exists "group_chat_messages_update_sender" on public.group_chat_messages;
-create policy "group_chat_messages_update_sender" on public.group_chat_messages
-  for update to authenticated
-  using (sender_id = auth.uid() and deleted_at is null)
-  with check (sender_id = auth.uid());
-
--- 4) odczyty
 create table if not exists public.group_chat_reads (
   user_id uuid not null references public.profiles (id) on delete cascade,
   group_chat_id bigint not null references public.group_chats (id) on delete cascade,
@@ -155,23 +49,6 @@ create table if not exists public.group_chat_reads (
   primary key (user_id, group_chat_id)
 );
 
-alter table public.group_chat_reads enable row level security;
-
-drop policy if exists "group_chat_reads_select_own" on public.group_chat_reads;
-create policy "group_chat_reads_select_own" on public.group_chat_reads
-  for select to authenticated using (user_id = auth.uid());
-
-drop policy if exists "group_chat_reads_insert_own" on public.group_chat_reads;
-create policy "group_chat_reads_insert_own" on public.group_chat_reads
-  for insert to authenticated with check (user_id = auth.uid());
-
-drop policy if exists "group_chat_reads_update_own" on public.group_chat_reads;
-create policy "group_chat_reads_update_own" on public.group_chat_reads
-  for update to authenticated
-  using (user_id = auth.uid())
-  with check (user_id = auth.uid());
-
--- 5) reakcje
 create table if not exists public.group_chat_message_reactions (
   message_id bigint not null references public.group_chat_messages (id) on delete cascade,
   user_id uuid not null references public.profiles (id) on delete cascade,
@@ -179,8 +56,112 @@ create table if not exists public.group_chat_message_reactions (
   primary key (message_id, user_id, emoji)
 );
 
+-- 2) RLS: włączenie
+
+alter table public.group_chats enable row level security;
+alter table public.group_chat_members enable row level security;
+alter table public.group_chat_messages enable row level security;
+alter table public.group_chat_reads enable row level security;
 alter table public.group_chat_message_reactions enable row level security;
 
+-- 3) polityki RLS (wszystkie tabele istnieją)
+
+-- grupy: widzą członkowie (i twórca)
+drop policy if exists "group_chats_select_member" on public.group_chats;
+create policy "group_chats_select_member" on public.group_chats
+  for select to authenticated
+  using (
+    group_chats.creator_id = auth.uid()
+    or exists (
+      select 1 from public.group_chat_members m
+      where m.group_chat_id = group_chats.id and m.user_id = auth.uid()
+    )
+  );
+
+-- tworzy każdy, jako własna grupa
+drop policy if exists "group_chats_insert_own" on public.group_chats;
+create policy "group_chats_insert_own" on public.group_chats
+  for insert to authenticated
+  with check (group_chats.creator_id = auth.uid());
+
+-- usuwa tylko twórca
+drop policy if exists "group_chats_delete_creator" on public.group_chats;
+create policy "group_chats_delete_creator" on public.group_chats
+  for delete to authenticated
+  using (group_chats.creator_id = auth.uid());
+
+-- członkowie: składy grup widoczne dla wszystkich uczestników (wzorzec zrutka_members)
+drop policy if exists "group_chat_members_select_all" on public.group_chat_members;
+create policy "group_chat_members_select_all" on public.group_chat_members
+  for select to authenticated using (true);
+
+-- dodaje tylko twórca grupy
+drop policy if exists "group_chat_members_insert_creator" on public.group_chat_members;
+create policy "group_chat_members_insert_creator" on public.group_chat_members
+  for insert to authenticated
+  with check (
+    exists (
+      select 1 from public.group_chats g
+      where g.id = group_chat_members.group_chat_id and g.creator_id = auth.uid()
+    )
+  );
+
+-- usuwa twórca (czyjeś) albo członek sam (odejście)
+drop policy if exists "group_chat_members_delete" on public.group_chat_members;
+create policy "group_chat_members_delete" on public.group_chat_members
+  for delete to authenticated
+  using (
+    group_chat_members.user_id = auth.uid()
+    or exists (
+      select 1 from public.group_chats g
+      where g.id = group_chat_members.group_chat_id and g.creator_id = auth.uid()
+    )
+  );
+
+-- wiadomości: widzą i piszą członkowie
+drop policy if exists "group_chat_messages_select_member" on public.group_chat_messages;
+create policy "group_chat_messages_select_member" on public.group_chat_messages
+  for select to authenticated
+  using (
+    exists (
+      select 1 from public.group_chat_members m
+      where m.group_chat_id = group_chat_messages.group_chat_id and m.user_id = auth.uid()
+    )
+  );
+
+drop policy if exists "group_chat_messages_insert_member" on public.group_chat_messages;
+create policy "group_chat_messages_insert_member" on public.group_chat_messages
+  for insert to authenticated
+  with check (
+    group_chat_messages.sender_id = auth.uid()
+    and exists (
+      select 1 from public.group_chat_members m
+      where m.group_chat_id = group_chat_messages.group_chat_id and m.user_id = auth.uid()
+    )
+  );
+
+drop policy if exists "group_chat_messages_update_sender" on public.group_chat_messages;
+create policy "group_chat_messages_update_sender" on public.group_chat_messages
+  for update to authenticated
+  using (group_chat_messages.sender_id = auth.uid() and group_chat_messages.deleted_at is null)
+  with check (group_chat_messages.sender_id = auth.uid());
+
+-- odczyty: tylko własne
+drop policy if exists "group_chat_reads_select_own" on public.group_chat_reads;
+create policy "group_chat_reads_select_own" on public.group_chat_reads
+  for select to authenticated using (group_chat_reads.user_id = auth.uid());
+
+drop policy if exists "group_chat_reads_insert_own" on public.group_chat_reads;
+create policy "group_chat_reads_insert_own" on public.group_chat_reads
+  for insert to authenticated with check (group_chat_reads.user_id = auth.uid());
+
+drop policy if exists "group_chat_reads_update_own" on public.group_chat_reads;
+create policy "group_chat_reads_update_own" on public.group_chat_reads
+  for update to authenticated
+  using (group_chat_reads.user_id = auth.uid())
+  with check (group_chat_reads.user_id = auth.uid());
+
+-- reakcje: widzą członkowie, dodaje/usuwa własną
 drop policy if exists "group_chat_reactions_select_member" on public.group_chat_message_reactions;
 create policy "group_chat_reactions_select_member" on public.group_chat_message_reactions
   for select to authenticated
@@ -188,7 +169,7 @@ create policy "group_chat_reactions_select_member" on public.group_chat_message_
     exists (
       select 1 from public.group_chat_messages m
       join public.group_chat_members z on z.group_chat_id = m.group_chat_id
-      where m.id = message_id and z.user_id = auth.uid()
+      where m.id = group_chat_message_reactions.message_id and z.user_id = auth.uid()
     )
   );
 
@@ -196,17 +177,65 @@ drop policy if exists "group_chat_reactions_insert_member" on public.group_chat_
 create policy "group_chat_reactions_insert_member" on public.group_chat_message_reactions
   for insert to authenticated
   with check (
-    user_id = auth.uid()
+    group_chat_message_reactions.user_id = auth.uid()
     and exists (
       select 1 from public.group_chat_messages m
       join public.group_chat_members z on z.group_chat_id = m.group_chat_id
-      where m.id = message_id and z.user_id = auth.uid()
+      where m.id = group_chat_message_reactions.message_id and z.user_id = auth.uid()
     )
   );
 
 drop policy if exists "group_chat_reactions_delete_own" on public.group_chat_message_reactions;
 create policy "group_chat_reactions_delete_own" on public.group_chat_message_reactions
-  for delete to authenticated using (user_id = auth.uid());
+  for delete to authenticated using (group_chat_message_reactions.user_id = auth.uid());
+
+-- 4) trigger: twórca automatycznie staje się członkiem grupy
+--    (gwarancja dostępu do wiadomości + działa trigger odejścia)
+create or replace function public.group_chat_add_creator()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  insert into public.group_chat_members (group_chat_id, user_id)
+  values (new.id, new.creator_id)
+  on conflict (group_chat_id, user_id) do nothing;
+  return new;
+end;
+$$;
+
+drop trigger if exists group_chat_add_creator on public.group_chats;
+create trigger group_chat_add_creator
+  after insert on public.group_chats
+  for each row execute function public.group_chat_add_creator();
+
+-- 5) trigger: odejście twórcy usuwa grupę (kaskada usuwa resztę)
+--    guard pg_trigger_depth() chroni przed rekurencją przy kaskadowym usunięciu
+create or replace function public.group_chat_creator_left()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if pg_trigger_depth() > 1 then
+    return old;
+  end if;
+  if old.user_id = (
+    select g.creator_id from public.group_chats g
+    where g.id = old.group_chat_id
+  ) then
+    delete from public.group_chats where id = old.group_chat_id;
+  end if;
+  return old;
+end;
+$$;
+
+drop trigger if exists group_chat_creator_left on public.group_chat_members;
+create trigger group_chat_creator_left
+  after delete on public.group_chat_members
+  for each row execute function public.group_chat_creator_left();
 
 -- 6) toggle reakcji: kind 7 = czat grupowy (drop + create atomowe w jednym skrypcie)
 drop function if exists public.toggle_message_reaction(smallint, bigint, text);
