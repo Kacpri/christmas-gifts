@@ -101,7 +101,8 @@ export default async function Home() {
         "id, lottery_type, drawer_id, drawee_id, sender_id, text, image_path, image_width, image_height, reply_to_id, created_at, edited_at, deleted_at"
       )
       .or(`drawer_id.eq.${user.id},drawee_id.eq.${user.id}`)
-      .order("created_at"),
+      .order("created_at", { ascending: false })
+      .limit(200),
     supabase
       .from("thread_reads")
       .select("lottery_type, drawer_id, drawee_id, last_read_at")
@@ -124,7 +125,8 @@ export default async function Home() {
         "id, sender_id, recipient_id, text, image_path, image_width, image_height, reply_to_id, created_at, edited_at, deleted_at"
       )
       .or(`sender_id.eq.${user.id},recipient_id.eq.${user.id}`)
-      .order("created_at"),
+      .order("created_at", { ascending: false })
+      .limit(200),
     supabase
       .from("dm_reads")
       .select("user_id, peer_id, last_read_at")
@@ -138,7 +140,8 @@ export default async function Home() {
       .select(
         "id, conversation_id, sender_id, text, reply_to_id, created_at, edited_at, deleted_at"
       )
-      .order("created_at"),
+      .order("created_at", { ascending: false })
+      .limit(200),
     supabase
       .from("anon_dm_reads")
       .select("conversation_id, last_read_at")
@@ -181,7 +184,8 @@ export default async function Home() {
       .select(
         "id, sender_id, text, image_path, image_width, image_height, reply_to_id, created_at, edited_at, deleted_at"
       )
-      .order("created_at"),
+      .order("created_at", { ascending: false })
+      .limit(200),
     supabase.rpc("participant_status"),
     supabase
       .from("error_reports")
@@ -212,7 +216,8 @@ export default async function Home() {
       .select(
         "id, conversation_id, sender_id, text, image_path, image_width, image_height, reply_to_id, created_at, edited_at, deleted_at"
       )
-      .order("created_at"),
+      .order("created_at", { ascending: false })
+      .limit(200),
     supabase
       .from("child_chat_reads")
       .select("user_id, conversation_id, last_read_at")
@@ -225,7 +230,8 @@ export default async function Home() {
       .select(
         "id, zrutka_id, sender_id, text, image_path, image_width, image_height, reply_to_id, created_at, edited_at, deleted_at"
       )
-      .order("created_at"),
+      .order("created_at", { ascending: false })
+      .limit(200),
     supabase
       .from("zrutka_chat_reads")
       .select("zrutka_id, last_read_at")
@@ -238,7 +244,8 @@ export default async function Home() {
       .select(
         "id, group_chat_id, sender_id, text, image_path, image_width, image_height, reply_to_id, created_at, edited_at, deleted_at"
       )
-      .order("created_at"),
+      .order("created_at", { ascending: false })
+      .limit(200),
     supabase
       .from("group_chat_reads")
       .select("group_chat_id, last_read_at")
@@ -247,6 +254,14 @@ export default async function Home() {
       .from("group_chat_message_reactions")
       .select("message_id, user_id, emoji"),
   ]);
+
+  myMessages?.reverse();
+  myDmMessages?.reverse();
+  myAnonMessages?.reverse();
+  groupMessagesData?.reverse();
+  childMsgRows?.reverse();
+  zrutkaMsgRows?.reverse();
+  groupChatMsgRows?.reverse();
 
   const myWishes = (allWishRows ?? [])
     .filter((w) => w.user_id === user.id)
@@ -667,10 +682,9 @@ export default async function Home() {
     peer_id: string;
     last_read_at: string;
   }[];
-  const dmPeerIds = new Set<string>();
-  for (const m of dmMsgs) {
-    dmPeerIds.add(m.sender_id === user.id ? m.recipient_id : m.sender_id);
-  }
+  const dmPeerIds = new Set<string>(
+    (participants ?? []).filter((p) => p.id !== user.id).map((p) => p.id)
+  );
   const dmThreads: DmThread[] = [...dmPeerIds].map((peerId) => {
     const peerMsgs = dmMsgs.filter(
       (m) => (m.sender_id === user.id ? m.recipient_id : m.sender_id) === peerId
