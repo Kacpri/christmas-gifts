@@ -20,7 +20,7 @@ import {
   type ReplyRef,
 } from "@/lib/chat-message";
 import { timeOf } from "@/lib/format";
-import { REACTION_EMOJIS } from "@/lib/reactions";
+import { EXTRA_REACTION_EMOJIS, REACTION_EMOJIS } from "@/lib/reactions";
 import { useMediaQuery } from "@/lib/use-media-query";
 
 export { attachReplies };
@@ -194,7 +194,12 @@ function MessageBubbleBase({
     empty
   );
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
-  const [picker, setPicker] = useState<{ left: number; top: number } | null>(null);
+  const [picker, setPicker] = useState<{
+    left: number;
+    top: number;
+    side: "above" | "below";
+  } | null>(null);
+  const [pickerExpanded, setPickerExpanded] = useState(false);
   const [lightbox, setLightbox] = useState(false);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const touchTimer = useRef<number | null>(null);
@@ -231,6 +236,7 @@ function MessageBubbleBase({
       if (e.key === "Escape") {
         setMenu(null);
         setPicker(null);
+        setPickerExpanded(false);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -241,7 +247,10 @@ function MessageBubbleBase({
 
   useEffect(() => {
     if (!picker) return;
-    const onScroll = () => setPicker(null);
+    const onScroll = () => {
+      setPicker(null);
+      setPickerExpanded(false);
+    };
     window.addEventListener("scroll", onScroll, true);
     return () => {
       window.removeEventListener("scroll", onScroll, true);
@@ -251,13 +260,12 @@ function MessageBubbleBase({
   const canMenu = isOwn && !message.deleted && !editing;
   const canTouch = !message.deleted && !editing;
 
-  function openPickerAbove() {
-    const el = bubbleRef.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    const W = 212;
-    const H = 42;
-    const c = el.closest(".chat-scroll");
+  const PICKER_W = 244;
+  const PICKER_H = 42;
+  const PANEL_H = 74;
+
+  function openPickerAt(anchor: DOMRect, prefer: "above" | "below") {
+    const c = bubbleRef.current?.closest(".chat-scroll");
     const cRect = c
       ? c.getBoundingClientRect()
       : {
@@ -266,22 +274,37 @@ function MessageBubbleBase({
           top: 0,
           bottom: window.innerHeight,
         };
+    const topInset = isDesktop ? 4 : 56;
     const clamp = (v: number, min: number, max: number) =>
       Math.max(min, Math.min(v, max));
     const left = clamp(
-      rect.left + rect.width / 2 - W / 2,
+      anchor.left + anchor.width / 2 - PICKER_W / 2,
       cRect.left + 4,
-      Math.max(cRect.left + 4, cRect.right - W - 4)
+      Math.max(cRect.left + 4, cRect.right - PICKER_W - 4)
     );
-    let top = rect.top - H - 6;
-    if (top < cRect.top + 4) {
+    const aboveTop = anchor.top - PICKER_H - 10;
+    const belowTop = anchor.bottom + 10;
+    const fitsAbove = aboveTop >= cRect.top + topInset;
+    const fitsBelow = belowTop + PICKER_H <= cRect.bottom - 4;
+    let top: number;
+    let side: "above" | "below";
+    if (prefer === "above" ? fitsAbove : fitsBelow) {
+      top = prefer === "above" ? aboveTop : belowTop;
+      side = prefer;
+    } else if (prefer === "above" ? fitsBelow : fitsAbove) {
+      top = prefer === "above" ? belowTop : aboveTop;
+      side = prefer === "above" ? "below" : "above";
+    } else {
+      const t = prefer === "above" ? aboveTop : belowTop;
       top = clamp(
-        rect.bottom + 6,
-        cRect.top + 4,
-        Math.max(cRect.top + 4, cRect.bottom - H - 4)
+        t,
+        cRect.top + topInset,
+        Math.max(cRect.top + topInset, cRect.bottom - PICKER_H - 4)
       );
+      side = prefer;
     }
-    setPicker({ left, top });
+    setPickerExpanded(false);
+    setPicker({ left, top, side });
   }
 
   return (
@@ -353,7 +376,8 @@ function MessageBubbleBase({
                 touchTimer.current = window.setTimeout(() => {
                   touchTimer.current = null;
                   suppressClickRef.current = true;
-                  openPickerAbove();
+                  const el = bubbleRef.current;
+                  if (el) openPickerAt(el.getBoundingClientRect(), "above");
                   onLongPress?.(message);
                 }, 500);
               }
@@ -536,8 +560,6 @@ function MessageBubbleBase({
                   onClick={(e) => {
                     e.stopPropagation();
                     const rect = e.currentTarget.getBoundingClientRect();
-                    const W = 212;
-                    const H = 42;
                     const c = e.currentTarget.closest(".chat-scroll");
                     const cRect = c
                       ? c.getBoundingClientRect()
@@ -549,21 +571,31 @@ function MessageBubbleBase({
                         };
                     const clamp = (v: number, min: number, max: number) =>
                       Math.max(min, Math.min(v, max));
-                    let left = isOwn ? rect.right - W : rect.left;
-                    left = clamp(
-                      left,
+                    const left = clamp(
+                      isOwn ? rect.right - PICKER_W : rect.left,
                       cRect.left + 4,
-                      Math.max(cRect.left + 4, cRect.right - W - 4)
+                      Math.max(cRect.left + 4, cRect.right - PICKER_W - 4)
                     );
-                    let top = rect.bottom + 6;
-                    if (top + H > cRect.bottom - 4) {
+                    const belowTop = rect.bottom + 10;
+                    const aboveTop = rect.top - PICKER_H - 10;
+                    let top: number;
+                    let side: "above" | "below";
+                    if (belowTop + PICKER_H <= cRect.bottom - 4) {
+                      top = belowTop;
+                      side = "below";
+                    } else if (aboveTop >= cRect.top + 4) {
+                      top = aboveTop;
+                      side = "above";
+                    } else {
                       top = clamp(
-                        rect.top - H - 6,
+                        belowTop,
                         cRect.top + 4,
-                        Math.max(cRect.top + 4, cRect.bottom - H - 4)
+                        Math.max(cRect.top + 4, cRect.bottom - PICKER_H - 4)
                       );
+                      side = "below";
                     }
-                    setPicker({ left, top });
+                    setPickerExpanded(false);
+                    setPicker({ left, top, side });
                   }}
                   aria-label="Dodaj reakcję"
                   title="Dodaj reakcję"
@@ -679,11 +711,13 @@ function MessageBubbleBase({
               onClick={() => {
                 if (Date.now() - lastTouchEndAtRef.current < 400) return;
                 setPicker(null);
+                setPickerExpanded(false);
               }}
               onContextMenu={(e) => {
                 e.preventDefault();
                 if (Date.now() - lastTouchAtRef.current < 1000) return;
                 setPicker(null);
+                setPickerExpanded(false);
               }}
             />
             <div
@@ -697,6 +731,7 @@ function MessageBubbleBase({
                   onClick={() => {
                     onToggleReaction?.(message.id, e);
                     setPicker(null);
+                    setPickerExpanded(false);
                   }}
                   aria-label={`Reakcja ${e}`}
                   className="grid h-8 w-8 place-items-center rounded-full text-lg hover:bg-mist"
@@ -704,7 +739,49 @@ function MessageBubbleBase({
                   {e}
                 </button>
               ))}
+              <button
+                type="button"
+                onClick={() => setPickerExpanded((x) => !x)}
+                aria-label="Więcej reakcji"
+                aria-expanded={pickerExpanded}
+                className={`grid h-8 w-8 place-items-center rounded-full text-base font-semibold transition-colors hover:bg-mist ${
+                  pickerExpanded ? "bg-mist text-ink" : "text-muted"
+                }`}
+              >
+                +
+              </button>
             </div>
+            {pickerExpanded && (
+              <div
+                className="fixed z-[70] grid w-[244px] grid-cols-6 place-items-center gap-0.5 rounded-full border border-line bg-surface p-1 shadow-lg"
+                style={{
+                  left: picker.left,
+                  top:
+                    picker.side === "above"
+                      ? Math.max(8, picker.top - PANEL_H - 4)
+                      : Math.min(
+                          window.innerHeight - PANEL_H - 8,
+                          picker.top + PICKER_H + 4
+                        ),
+                }}
+              >
+                {EXTRA_REACTION_EMOJIS.map((e) => (
+                  <button
+                    key={e}
+                    type="button"
+                    onClick={() => {
+                      onToggleReaction?.(message.id, e);
+                      setPicker(null);
+                      setPickerExpanded(false);
+                    }}
+                    aria-label={`Reakcja ${e}`}
+                    className="grid h-8 w-8 place-items-center rounded-full text-lg hover:bg-mist"
+                  >
+                    {e}
+                  </button>
+                ))}
+              </div>
+            )}
           </>,
           document.body
         )}

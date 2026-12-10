@@ -1,5 +1,20 @@
 export const REACTION_EMOJIS = ["❤️", "😂", "😮", "😢", "👍", "🎄"] as const;
 
+export const EXTRA_REACTION_EMOJIS = [
+  "🎉",
+  "😍",
+  "🙏",
+  "💯",
+  "👀",
+  "🤔",
+  "😴",
+  "🥳",
+  "💝",
+  "🔥",
+  "🎁",
+  "⭐",
+] as const;
+
 export type ReactionGroup = { emoji: string; users: string[] };
 
 export type ReactionRow = {
