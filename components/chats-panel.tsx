@@ -870,6 +870,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
   });
   const [value, setValue] = useState("");
   const [draftsReady, setDraftsReady] = useState(false);
+  const [draftVersion, setDraftVersion] = useState(0);
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [lotteryState, lotterySend, lotteryPending] = useActionState(
     sendMessage,
@@ -1001,6 +1002,18 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
   const groupThreadsRef = useRef(groupChatThreads);
   groupThreadsRef.current = groupChatThreads;
 
+  const draftPeerIds = useMemo(() => {
+    const out = new Set<string>();
+    if (!draftsReady) return out;
+    for (const t of dmThreads) {
+      if (loadDraft(me, dmKey(t.peerId)).trim() !== "") out.add(t.peerId);
+    }
+    return out;
+    // draftVersion: cache buster — drafty siedzą w localStorage, licznik
+    // wymusza przeliczenie, gdy pojawia/znika wersja robocza
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftsReady, draftVersion, dmThreads, me]);
+
   const listItems = useMemo<ListItem[]>(() => {
     const items: ListItem[] = [];
     if (lotteryDone) {
@@ -1023,9 +1036,19 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
     }
     const dmAvatarById = new Map(dmThreads.map((t) => [t.peerId, t.avatarUrl]));
     const peerIds = new Set(dmThreads.map((t) => t.peerId));
-    if (selectedKey?.startsWith("dm:")) peerIds.add(dmPeerOf(selectedKey));
+    const selectedDmPeer = selectedKey?.startsWith("dm:")
+      ? dmPeerOf(selectedKey)
+      : null;
+    if (selectedDmPeer) peerIds.add(selectedDmPeer);
     for (const peerId of peerIds) {
       const msgs = dmMsgs[peerId] ?? [];
+      if (
+        msgs.length === 0 &&
+        !draftPeerIds.has(peerId) &&
+        peerId !== selectedDmPeer
+      ) {
+        continue;
+      }
       const last = msgs.length ? msgs[msgs.length - 1] : null;
       items.push({
         key: dmKey(peerId),
@@ -1158,6 +1181,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
     groupNew,
     childNew,
     selectedKey,
+    draftPeerIds,
     lotteryMsgs,
     dmMsgs,
     anonMsgs,
@@ -4631,7 +4655,13 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
                   value={value}
                   onChange={(e) => {
                     setValue(e.target.value);
-                    if (selectedKey) saveDraft(me, selectedKey, e.target.value);
+                    if (selectedKey) {
+                      const hadDraft =
+                        loadDraft(me, selectedKey).trim() !== "";
+                      const hasDraft = e.target.value.trim() !== "";
+                      if (hadDraft !== hasDraft) setDraftVersion((v) => v + 1);
+                      saveDraft(me, selectedKey, e.target.value);
+                    }
                   }}
                   onKeyDown={(e) => {
                     if (
