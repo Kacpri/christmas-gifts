@@ -613,6 +613,7 @@ function saveDraft(me: string, key: string, text: string) {
 
 export type ChatsPanelHandle = {
   openNewChat: () => void;
+  goBack: () => boolean;
 };
 
 type ChatsPanelProps = {
@@ -772,8 +773,18 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
         setPickerMode("dm");
         setPickerOpen(true);
       },
+      goBack: () => {
+        if (!useMobileLayout) return false;
+        if (pickerOpen) {
+          setPickerOpen(false);
+          return true;
+        }
+        if (!selectedKey) return false;
+        setSelectedKey(null);
+        return true;
+      },
     }),
-    []
+    [useMobileLayout, pickerOpen, selectedKey]
   );
   const loadOlderAnchorRef = useRef<{ top: number; height: number } | null>(null);
   const listRef = useRef<HTMLDivElement>(null);

@@ -1434,6 +1434,54 @@ export function Dashboard({
   const [chipFades, setChipFades] = useState({ left: false, right: false });
   const [entering, setEntering] = useState(false);
   const lastActivePanel = useRef<PanelId | null>(null);
+  const chatOpenRef = useRef(chatOpen);
+  chatOpenRef.current = chatOpen;
+  const chatBackSyncing = useRef(false);
+  const chatEntryActive = useRef(false);
+
+  useEffect(() => {
+    const syncPop = () => {
+      chatBackSyncing.current = true;
+      window.history.back();
+      window.setTimeout(() => {
+        chatBackSyncing.current = false;
+      }, 500);
+    };
+    if (isDesktop) {
+      if (chatEntryActive.current) {
+        chatEntryActive.current = false;
+        syncPop();
+      }
+      return;
+    }
+    if (chatOpen) {
+      window.history.pushState({ chat: 1 }, "");
+      chatEntryActive.current = true;
+    } else if (chatEntryActive.current) {
+      chatEntryActive.current = false;
+      syncPop();
+    }
+  }, [chatOpen, isDesktop]);
+
+  useEffect(() => {
+    if (isDesktop) return;
+    const onPop = () => {
+      if (chatBackSyncing.current) {
+        chatBackSyncing.current = false;
+        return;
+      }
+      if (!chatOpenRef.current) return;
+      const panel = chatsPanelRef.current;
+      if (panel && panel.goBack()) {
+        window.history.pushState({ chat: 1 }, "");
+        return;
+      }
+      chatEntryActive.current = false;
+      setChatOpen(false);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [isDesktop]);
 
   useEffect(() => {
     try {
