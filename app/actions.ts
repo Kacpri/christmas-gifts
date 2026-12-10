@@ -650,7 +650,6 @@ export async function sendMessage(
   });
   if (error) return { ok: false, error: error.message };
   await touchThreadRead(supabase, user.id, lotteryType, drawerId, draweeId);
-  revalidatePath("/");
   return { ok: true };
 }
 
@@ -673,7 +672,6 @@ export async function editMessage(
     .eq("id", id)
     .eq("sender_id", user.id);
   if (error) return { ok: false, error: error.message };
-  revalidatePath("/");
   return { ok: true };
 }
 
@@ -689,7 +687,6 @@ export async function deleteMessage(formData: FormData): Promise<ActionResult> {
     .eq("id", id)
     .eq("sender_id", user.id);
   if (error) return { ok: false, error: error.message };
-  revalidatePath("/");
   return { ok: true };
 }
 
@@ -721,7 +718,6 @@ export async function sendGroupMessage(
     reply_to_id: replyToIdOf(formData),
   });
   if (error) return { ok: false, error: error.message };
-  revalidatePath("/");
   return { ok: true };
 }
 
@@ -744,7 +740,6 @@ export async function editGroupMessage(
     .eq("id", id)
     .eq("sender_id", user.id);
   if (error) return { ok: false, error: error.message };
-  revalidatePath("/");
   return { ok: true };
 }
 
@@ -762,7 +757,6 @@ export async function deleteGroupMessage(
     .eq("id", id)
     .eq("sender_id", user.id);
   if (error) return { ok: false, error: error.message };
-  revalidatePath("/");
   return { ok: true };
 }
 
@@ -779,7 +773,6 @@ export async function clearGroupChat(
   const { error } = await supabase.rpc("clear_group_chat");
   if (error) return { ok: false, error: error.message };
   await removeChatPhotos(supabase, photoPaths);
-  revalidatePath("/");
   return { ok: true };
 }
 
@@ -835,7 +828,6 @@ export async function sendDm(
       },
       { onConflict: "user_id,peer_id" }
     );
-  revalidatePath("/");
   return { ok: true };
 }
 
@@ -858,7 +850,6 @@ export async function editDm(
     .eq("id", id)
     .eq("sender_id", user.id);
   if (error) return { ok: false, error: error.message };
-  revalidatePath("/");
   return { ok: true };
 }
 
@@ -874,7 +865,6 @@ export async function deleteDm(formData: FormData): Promise<ActionResult> {
     .eq("id", id)
     .eq("sender_id", user.id);
   if (error) return { ok: false, error: error.message };
-  revalidatePath("/");
   return { ok: true };
 }
 
@@ -937,7 +927,6 @@ export async function sendAnonDm(
       },
       { onConflict: "user_id,conversation_id" }
     );
-  revalidatePath("/");
   return { ok: true };
 }
 
@@ -960,7 +949,6 @@ export async function editAnonDm(
     .eq("id", id)
     .eq("sender_id", user.id);
   if (error) return { ok: false, error: error.message };
-  revalidatePath("/");
   return { ok: true };
 }
 
@@ -976,7 +964,6 @@ export async function deleteAnonDm(formData: FormData): Promise<ActionResult> {
     .eq("id", id)
     .eq("sender_id", user.id);
   if (error) return { ok: false, error: error.message };
-  revalidatePath("/");
   return { ok: true };
 }
 
@@ -1067,7 +1054,6 @@ export async function sendChildChatMessage(
       },
       { onConflict: "user_id,conversation_id" }
     );
-  revalidatePath("/");
   return { ok: true };
 }
 
@@ -1090,7 +1076,6 @@ export async function editChildChatMessage(
     .eq("id", id)
     .eq("sender_id", user.id);
   if (error) return { ok: false, error: error.message };
-  revalidatePath("/");
   return { ok: true };
 }
 
@@ -1108,7 +1093,6 @@ export async function deleteChildChatMessage(
     .eq("id", id)
     .eq("sender_id", user.id);
   if (error) return { ok: false, error: error.message };
-  revalidatePath("/");
   return { ok: true };
 }
 
@@ -2494,7 +2478,6 @@ export async function sendZrutkaMessage(
       },
       { onConflict: "user_id,zrutka_id" }
     );
-  revalidatePath("/");
   return { ok: true };
 }
 
@@ -2517,7 +2500,6 @@ export async function editZrutkaMessage(
     .eq("id", id)
     .eq("sender_id", user.id);
   if (error) return { ok: false, error: error.message };
-  revalidatePath("/");
   return { ok: true };
 }
 
@@ -2535,7 +2517,6 @@ export async function deleteZrutkaMessage(
     .eq("id", id)
     .eq("sender_id", user.id);
   if (error) return { ok: false, error: error.message };
-  revalidatePath("/");
   return { ok: true };
 }
 
@@ -2706,7 +2687,6 @@ export async function sendGroupChatMessage(
       },
       { onConflict: "user_id,group_chat_id" }
     );
-  revalidatePath("/");
   return { ok: true };
 }
 
@@ -2729,7 +2709,6 @@ export async function editGroupChatMessage(
     .eq("id", id)
     .eq("sender_id", user.id);
   if (error) return { ok: false, error: error.message };
-  revalidatePath("/");
   return { ok: true };
 }
 
@@ -2747,7 +2726,6 @@ export async function deleteGroupChatMessage(
     .eq("id", id)
     .eq("sender_id", user.id);
   if (error) return { ok: false, error: error.message };
-  revalidatePath("/");
   return { ok: true };
 }
 

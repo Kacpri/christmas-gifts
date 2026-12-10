@@ -104,48 +104,6 @@ export function GroupChatSection({
   }, [messages]);
 
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const supabase = createClient();
-      const { data } = await supabase
-        .from("group_messages")
-        .select(
-          "id, sender_id, text, image_path, image_width, image_height, reply_to_id, created_at, edited_at, deleted_at"
-        )
-        .order("created_at");
-      if (cancelled || !data) return;
-      setLocal((prev) => {
-        const byId = new Map(prev.map((m) => [m.id, m]));
-        for (const m of data) {
-          const cur = byId.get(m.id);
-          byId.set(m.id, {
-            id: m.id,
-            senderId: m.sender_id,
-            text: m.text,
-            createdAt: m.created_at,
-            editedAt: m.edited_at,
-            deleted: m.deleted_at != null,
-            imageUrl: m.image_path ? chatPhotoUrl(m.image_path) : null,
-            imageWidth: m.image_width,
-            imageHeight: m.image_height,
-            reactions: cur?.reactions ?? [],
-            replyToId: m.reply_to_id ?? null,
-            replyTo: null,
-          });
-        }
-        return attachReplies(
-          [...byId.values()].sort((a, b) => a.id - b.id),
-          me,
-          () => "Anonim"
-        );
-      });
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
     if (!collapsed) setUnread(0);
   }, [collapsed]);
 
