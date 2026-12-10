@@ -1,3 +1,4 @@
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { findItunesPreview } from "@/lib/itunes";
 
@@ -202,7 +203,7 @@ export async function getMe(
 }
 
 export async function getOrgAccount(): Promise<OrgAccount | null> {
-  const supabase = await createClient();
+  const supabase = createAdminClient();
   const { data, error } = await supabase.rpc("spotify_org_account");
   if (error) throw new SpotifyError(error.message);
   const row = Array.isArray(data) ? data[0] : null;
@@ -216,7 +217,7 @@ async function ensureValidToken(acc: OrgAccount): Promise<string> {
     return acc.access_token;
   }
   const refreshed = await refreshAccessToken(acc.refresh_token);
-  const supabase = await createClient();
+  const supabase = createAdminClient();
   await supabase.rpc("spotify_save_org_token", {
     p_user_id: acc.user_id,
     p_access_token: refreshed.access_token,
