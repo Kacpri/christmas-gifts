@@ -2554,3 +2554,215 @@ export async function markZrutkaRead(formData: FormData): Promise<void> {
       { onConflict: "user_id,zrutka_id" }
     );
 }
+
+async function groupChatForUser(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+  groupId: number
+): Promise<{ id: number; creatorId: string; isMember: boolean } | null> {
+  const { data: g } = await supabase
+    .from("group_chats")
+    .select("id, creator_id")
+    .eq("id", groupId)
+    .maybeSingle();
+  if (!g) return null;
+  const { data: m } = await supabase
+    .from("group_chat_members")
+    .select("user_id")
+    .eq("group_chat_id", groupId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  return {
+    id: g.id as number,
+    creatorId: g.creator_id as string,
+    isMember: m != null,
+  };
+}
+
+export async function addGroupMembers(
+  _prev: ActionResult,
+  formData: FormData
+): Promise<ActionResult> {
+  const { supabase, user } = await requireUser();
+  const groupId = Number(formData.get("group_chat_id"));
+  if (!Number.isInteger(groupId) || groupId <= 0) {
+    return { ok: false, error: "Nieprawidłowy czat." };
+  }
+  const memberIds = String(formData.get("member_ids") ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (memberIds.length === 0) {
+    return { ok: false, error: "Wybierz co najmniej jedną osobę." };
+  }
+  const found = await groupChatForUser(supabase, user.id, groupId);
+  if (!found) return { ok: false, error: "Nieprawidłowy czat." };
+  if (found.creatorId !== user.id) {
+    return { ok: false, error: "Tylko twórca może dodawać osoby." };
+  }
+  const { error } = await supabase
+    .from("group_chat_members")
+    .upsert(
+      memberIds.map((uid) => ({ group_chat_id: groupId, user_id: uid })),
+      { onConflict: "group_chat_id,user_id" }
+    );
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/");
+  return { ok: true };
+}
+
+export async function removeGroupMember(
+  _prev: ActionResult,
+  formData: FormData
+): Promise<ActionResult> {
+  const { supabase, user } = await requireUser();
+  const groupId = Number(formData.get("group_chat_id"));
+  const userId = String(formData.get("user_id") ?? "");
+  if (!Number.isInteger(groupId) || groupId <= 0 || !userId) {
+    return { ok: false, error: "Nieprawidłowe dane." };
+  }
+  const found = await groupChatForUser(supabase, user.id, groupId);
+  if (!found) return { ok: false, error: "Nieprawidłowy czat." };
+  if (found.creatorId !== user.id) {
+    return { ok: false, error: "Tylko twórca może usuwać osoby." };
+  }
+  if (userId === found.creatorId) {
+    return { ok: false, error: "Twórca może tylko odejść z czatu." };
+  }
+  const { error } = await supabase
+    .from("group_chat_members")
+    .delete()
+    .eq("group_chat_id", groupId)
+    .eq("user_id", userId);
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/");
+  return { ok: true };
+}
+
+export async function leaveGroupChat(
+  _prev: ActionResult,
+  formData: FormData
+): Promise<ActionResult> {
+  const { supabase, user } = await requireUser();
+  const groupId = Number(formData.get("group_chat_id"));
+  if (!Number.isInteger(groupId) || groupId <= 0) {
+    return { ok: false, error: "Nieprawidłowy czat." };
+  }
+  const { error } = await supabase
+    .from("group_chat_members")
+    .delete()
+    .eq("group_chat_id", groupId)
+    .eq("user_id", user.id);
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/");
+  return { ok: true };
+}
+
+export async function sendGroupChatMessage(
+  _prev: ActionResult,
+  formData: FormData
+): Promise<ActionResult> {
+  const { supabase, user } = await requireUser();
+  if (isRateLimited(`groupchat:${user.id}`, 10, 60_000)) {
+    return { ok: false, error: "Zbyt wiele wiadomości. Spróbuj za chwilę." };
+  }
+  const groupId = Number(formData.get("group_chat_id"));
+  if (!Number.isInteger(groupId) || groupId <= 0) {
+    return { ok: false, error: "Nieprawidłowy czat." };
+  }
+  const text = String(formData.get("text") ?? "").trim();
+  if (text.length > 500) {
+    return { ok: false, error: "Wiadomość: maks. 500 znaków." };
+  }
+  const found = await groupChatForUser(supabase, user.id, groupId);
+  if (!found) return { ok: false, error: "Nieprawidłowy czat." };
+  if (!found.isMember) {
+    return { ok: false, error: "Nie masz dostępu do tej rozmowy." };
+  }
+  const photo = await uploadChatPhoto(supabase, user.id, formData);
+  if (photo.error) return { ok: false, error: photo.error };
+  if (!text && !photo.path) {
+    return { ok: false, error: "Wpisz wiadomość lub dodaj zdjęcie." };
+  }
+  const imageWidth = chatPhotoSize(formData.get("image_width"));
+  const imageHeight = chatPhotoSize(formData.get("image_height"));
+  const { error } = await supabase.from("group_chat_messages").insert({
+    group_chat_id: groupId,
+    sender_id: user.id,
+    text,
+    image_path: photo.path,
+    image_width: imageWidth,
+    image_height: imageHeight,
+    reply_to_id: replyToIdOf(formData),
+  });
+  if (error) return { ok: false, error: error.message };
+  await supabase
+    .from("group_chat_reads")
+    .upsert(
+      {
+        user_id: user.id,
+        group_chat_id: groupId,
+        last_read_at: new Date().toISOString(),
+      },
+      { onConflict: "user_id,group_chat_id" }
+    );
+  revalidatePath("/");
+  return { ok: true };
+}
+
+export async function editGroupChatMessage(
+  _prev: ActionResult,
+  formData: FormData
+): Promise<ActionResult> {
+  const { supabase, user } = await requireUser();
+  const id = Number(formData.get("id"));
+  const text = String(formData.get("text") ?? "").trim();
+  if (!Number.isInteger(id) || id <= 0) {
+    return { ok: false, error: "Nieprawidłowa wiadomość." };
+  }
+  if (!text || text.length > 500) {
+    return { ok: false, error: "Wiadomość: 1–500 znaków." };
+  }
+  const { error } = await supabase
+    .from("group_chat_messages")
+    .update({ text, edited_at: new Date().toISOString() })
+    .eq("id", id)
+    .eq("sender_id", user.id);
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/");
+  return { ok: true };
+}
+
+export async function deleteGroupChatMessage(
+  formData: FormData
+): Promise<ActionResult> {
+  const { supabase, user } = await requireUser();
+  const id = Number(formData.get("id"));
+  if (!Number.isInteger(id) || id <= 0) {
+    return { ok: false, error: "Nieprawidłowa wiadomość." };
+  }
+  const { error } = await supabase
+    .from("group_chat_messages")
+    .update({ deleted_at: new Date().toISOString() })
+    .eq("id", id)
+    .eq("sender_id", user.id);
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/");
+  return { ok: true };
+}
+
+export async function markGroupChatRead(formData: FormData): Promise<void> {
+  const { supabase, user } = await requireUser();
+  const groupId = Number(formData.get("group_chat_id"));
+  if (!Number.isInteger(groupId) || groupId <= 0) return;
+  await supabase
+    .from("group_chat_reads")
+    .upsert(
+      {
+        user_id: user.id,
+        group_chat_id: groupId,
+        last_read_at: new Date().toISOString(),
+      },
+      { onConflict: "user_id,group_chat_id" }
+    );
+}

@@ -16,24 +16,31 @@ import {
 } from "react";
 
 import {
+  addGroupMembers,
   deleteAnonDm,
   deleteChildChatMessage,
   deleteDm,
+  deleteGroupChatMessage,
   deleteMessage,
   deleteZrutkaMessage,
   editAnonDm,
   editChildChatMessage,
   editDm,
+  editGroupChatMessage,
   editMessage,
   editZrutkaMessage,
+  leaveGroupChat,
   markAnonDmRead,
   markChildChatRead,
   markDmRead,
+  markGroupChatRead,
   markThreadRead,
   markZrutkaRead,
+  removeGroupMember,
   sendAnonDm,
   sendChildChatMessage,
   sendDm,
+  sendGroupChatMessage,
   sendMessage,
   sendZrutkaMessage,
   type ActionResult,
@@ -122,6 +129,15 @@ export type ZrutkaChatThread = {
   unread: number;
 };
 
+export type GroupChatThread = {
+  groupId: number;
+  name: string;
+  creatorId: string;
+  memberIds: string[];
+  messages: ChatMessage[];
+  unread: number;
+};
+
 export type ChildPickerItem = {
   id: number;
   name: string;
@@ -158,6 +174,9 @@ const childConvOf = (key: string) => Number(key.slice(6));
 
 const zrutkaKey = (zrutkaId: number) => `zr:${zrutkaId}`;
 const zrutkaOf = (key: string) => Number(key.slice(3));
+
+const groupKey = (groupId: number) => `gc:${groupId}`;
+const groupOf = (key: string) => Number(key.slice(3));
 
 function applyReactionToMessages(
   list: ChatMessage[],
@@ -196,7 +215,7 @@ type DbRead = {
   last_read_at: string;
 };
 
-type Tag = "z listy" | "tematyczny" | "anonimowy" | "dziecko" | "zrzutka";
+type Tag = "z listy" | "tematyczny" | "anonimowy" | "dziecko" | "zrzutka" | "grupa";
 
 type ListItem = {
   key: string;
@@ -204,7 +223,7 @@ type ListItem = {
   tag?: Tag;
   last: ChatMessage | null;
   unread: number;
-  kind: "lottery" | "dm" | "anon" | "child" | "zrutka";
+  kind: "lottery" | "dm" | "anon" | "child" | "zrutka" | "group";
   avatarUrl?: string | null;
   lotteryType?: number;
   drawerId?: string;
@@ -212,6 +231,7 @@ type ListItem = {
   peerId?: string;
   conversationId?: number;
   zrutkaId?: number;
+  groupId?: number;
   isAnon?: boolean;
   online?: boolean;
 };
@@ -223,6 +243,7 @@ const FILTER_TAGS: ("all" | Tag)[] = [
   "anonimowy",
   "dziecko",
   "zrzutka",
+  "grupa",
 ];
 
 const GROUP_GAP_MS = 60_000;
@@ -232,6 +253,7 @@ function tagBgClass(tag: Tag) {
   if (tag === "tematyczny") return "bg-honey-200";
   if (tag === "anonimowy") return "bg-violet-200";
   if (tag === "zrzutka") return "bg-cyan-100";
+  if (tag === "grupa") return "bg-sage-100";
   return "bg-rose-200";
 }
 
@@ -240,6 +262,7 @@ function tagTextClass(tag: Tag) {
   if (tag === "tematyczny") return "text-honey-800";
   if (tag === "anonimowy") return "text-violet-800";
   if (tag === "zrzutka") return "text-cyan-700";
+  if (tag === "grupa") return "text-sage-800";
   return "text-rose-800";
 }
 
@@ -300,6 +323,16 @@ function TagPillIcon({ tag, size = 12 }: { tag: Tag; size?: number }) {
         <path d="M11 17h3v2a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-3a3.16 3.16 0 0 0 2-2h1a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1h-1a5 5 0 0 0-2-4V3a4 4 0 0 0-3.2 1.6l-.3.4H11a6 6 0 0 0-6 6v1a5 5 0 0 0 2 4v3a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1z" />
         <path d="M16 10h.01" />
         <path d="M2 8v1a2 2 0 0 0 2 2h1" />
+      </svg>
+    );
+  }
+  if (tag === "grupa") {
+    return (
+      <svg {...common}>
+        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+        <circle cx="9" cy="7" r="4" />
+        <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+        <path d="M16 3.13a4 4 0 0 1 0 7.75" />
       </svg>
     );
   }
@@ -492,6 +525,32 @@ function ZrutkaAvatar({ size = 48 }: { size?: number }) {
   );
 }
 
+function GroupAvatar({ size = 48 }: { size?: number }) {
+  return (
+    <span
+      aria-hidden
+      className="grid shrink-0 place-items-center rounded-full bg-sage-100 text-sage-800"
+      style={{ width: size, height: size }}
+    >
+      <svg
+        width={Math.round(size * 0.5)}
+        height={Math.round(size * 0.5)}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+        <circle cx="9" cy="7" r="4" />
+        <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+        <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+      </svg>
+    </span>
+  );
+}
+
 function ChatBubbleIcon() {
   return (
     <svg
@@ -604,7 +663,7 @@ function ChevronRightIcon() {
   );
 }
 
-function GhostIcon() {
+function UsersIcon() {
   return (
     <svg
       width="18"
@@ -617,9 +676,10 @@ function GhostIcon() {
       strokeLinejoin="round"
       aria-hidden
     >
-      <path d="M9 10h.01" />
-      <path d="M15 10h.01" />
-      <path d="M12 2a8 8 0 0 0-8 8v12l3-3 2.5 2.5L12 19l2.5 2.5L17 19l3 3V10a8 8 0 0 0-8-8z" />
+      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+      <circle cx="9" cy="7" r="4" />
+      <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
     </svg>
   );
 }
@@ -663,6 +723,7 @@ type ChatsPanelProps = {
   anonThreads: AnonDmThread[];
   childThreads: ChildChatThread[];
   zrutkaThreads: ZrutkaChatThread[];
+  groupChatThreads: GroupChatThread[];
   kids: ChildPickerItem[];
   openChildRequest?: { childId: number } | null;
   onOpenChildHandled?: () => void;
@@ -682,6 +743,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
       anonThreads,
       childThreads,
       zrutkaThreads,
+      groupChatThreads,
       kids,
       openChildRequest,
       onOpenChildHandled,
@@ -762,6 +824,27 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
         zrutkaThreads.map((t) => [zrutkaKey(t.zrutkaId), t.unread])
       )
   );
+  const [groupMsgs, setGroupMsgs] = useState<Record<string, ChatMessage[]>>(
+    () =>
+      Object.fromEntries(
+        groupChatThreads.map((t) => [groupKey(t.groupId), t.messages])
+      )
+  );
+  const [groupUnread, setGroupUnread] = useState<Record<string, number>>(
+    () =>
+      Object.fromEntries(
+        groupChatThreads.map((t) => [groupKey(t.groupId), t.unread])
+      )
+  );
+  const [groupMembers, setGroupMembers] = useState<Record<number, string[]>>(
+    () =>
+      Object.fromEntries(
+        groupChatThreads.map((t) => [t.groupId, t.memberIds])
+      )
+  );
+  const [groupNew, setGroupNew] = useState<Record<number, GroupChatThread>>(
+    {}
+  );
   const [childNew, setChildNew] = useState<Record<number, ChildInfo>>({});
   const initialLastSeen = useMemo(
     () =>
@@ -804,10 +887,26 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
     sendZrutkaMessage,
     empty
   );
+  const [groupState, groupSend, groupPending] = useActionState(
+    sendGroupChatMessage,
+    empty
+  );
   const [tagFilter, setTagFilter] = useState<"all" | Tag>("all");
   const photo = usePhotoAttachment();
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [pickerMode, setPickerMode] = useState<"dm" | "anon">("dm");
+  const [pickerMode, setPickerMode] = useState<"dm" | "anon" | "group">(
+    "dm"
+  );
+  const [groupName, setGroupName] = useState("");
+  const [groupSelected, setGroupSelected] = useState<Set<string>>(
+    () => new Set()
+  );
+  const [groupCreating, setGroupCreating] = useState(false);
+  const [membersPanelOpen, setMembersPanelOpen] = useState(false);
+  const [groupAddOpen, setGroupAddOpen] = useState(false);
+  const [groupAddSelected, setGroupAddSelected] = useState<Set<string>>(
+    () => new Set()
+  );
   const [anonNewPeers, setAnonNewPeers] = useState<Record<number, string>>({});
   const [listFade, setListFade] = useState(false);
   const [chipsFade, setChipsFade] = useState({ left: false, right: false });
@@ -900,6 +999,9 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
 
   const zrutkaThreadsRef = useRef(zrutkaThreads);
   zrutkaThreadsRef.current = zrutkaThreads;
+
+  const groupThreadsRef = useRef(groupChatThreads);
+  groupThreadsRef.current = groupChatThreads;
 
   const listItems = useMemo<ListItem[]>(() => {
     const items: ListItem[] = [];
@@ -1018,6 +1120,29 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
         zrutkaId: zid,
       });
     }
+    const groupIds = new Set(groupChatThreads.map((t) => t.groupId));
+    for (const gid of Object.keys(groupNew)) groupIds.add(Number(gid));
+    if (selectedKey?.startsWith("gc:")) {
+      const gid = groupOf(selectedKey);
+      if (Number.isInteger(gid) && gid > 0) groupIds.add(gid);
+    }
+    for (const gid of groupIds) {
+      const t =
+        groupChatThreads.find((x) => x.groupId === gid) ?? groupNew[gid];
+      if (!t) continue;
+      const key = groupKey(gid);
+      const msgs = groupMsgs[key] ?? [];
+      const last = msgs.length ? msgs[msgs.length - 1] : null;
+      items.push({
+        key,
+        name: t.name,
+        tag: "grupa",
+        last,
+        unread: groupUnread[key] ?? 0,
+        kind: "group",
+        groupId: gid,
+      });
+    }
     return items.sort((a, b) => {
       const la = a.last?.createdAt ?? "";
       const lb = b.last?.createdAt ?? "";
@@ -1031,6 +1156,8 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
     anonThreads,
     childThreads,
     zrutkaThreads,
+    groupChatThreads,
+    groupNew,
     childNew,
     selectedKey,
     lotteryMsgs,
@@ -1038,11 +1165,13 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
     anonMsgs,
     childMsgs,
     zrutkaMsgs,
+    groupMsgs,
     lotteryUnread,
     dmUnread,
     anonUnread,
     childUnread,
     zrutkaUnread,
+    groupUnread,
     nameById,
     anonNewPeers,
     onlineSet,
@@ -1245,6 +1374,21 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
         messages: zrutkaMsgs[zrutkaKey(zid)] ?? [],
       };
     }
+    if (selectedKey.startsWith("gc:")) {
+      const gid = groupOf(selectedKey);
+      const t =
+        groupChatThreads.find((x) => x.groupId === gid) ?? groupNew[gid];
+      return {
+        kind: "group" as const,
+        key: selectedKey,
+        name: t?.name ?? "??",
+        tag: "grupa" as Tag,
+        groupId: gid,
+        creatorId: t?.creatorId ?? "",
+        memberIds: groupMembers[gid] ?? t?.memberIds ?? [],
+        messages: groupMsgs[groupKey(gid)] ?? [],
+      };
+    }
     const t = threads.find((x) => ltKey(x) === selectedKey);
     if (!t) return null;
     return {
@@ -1269,6 +1413,10 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
     childNew,
     zrutkaThreads,
     zrutkaMsgs,
+    groupChatThreads,
+    groupNew,
+    groupMsgs,
+    groupMembers,
     lotteryMsgs,
     nameById,
   ]);
@@ -2278,6 +2426,209 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
   }, [me]);
 
   useEffect(() => {
+    const supabase = createClient();
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    let cancelled = false;
+
+    (async () => {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (cancelled) return;
+      if (!session) return;
+      await supabase.auth.setSession({
+        access_token: session.access_token,
+        refresh_token: session.refresh_token,
+      });
+      if (cancelled) return;
+      channel = supabase
+        .channel("group-chat-messages")
+        .on(
+          "postgres_changes",
+          {
+            event: "INSERT",
+            schema: "public",
+            table: "group_chat_messages",
+          },
+          (payload) => {
+            const m = payload.new as {
+              id: number;
+              group_chat_id: number;
+              sender_id: string;
+              text: string;
+              image_path: string | null;
+              image_width: number | null;
+              image_height: number | null;
+              reply_to_id: number | null;
+              created_at: string;
+            };
+            const key = groupKey(m.group_chat_id);
+            const isMine = m.sender_id === me;
+            setGroupMsgs((prev) => {
+              const list = prev[key] ?? [];
+              if (list.some((x) => x.id === m.id)) return prev;
+              return {
+                ...prev,
+                [key]: attachReplies(
+                  [
+                    ...list,
+                    {
+                      id: m.id,
+                      senderId: m.sender_id,
+                      senderName: nameByIdRef.current.get(m.sender_id) ?? "??",
+                      text: m.text,
+                      createdAt: m.created_at,
+                      editedAt: null,
+                      deleted: false,
+                      imageUrl: m.image_path
+                        ? chatPhotoUrl(m.image_path)
+                        : null,
+                      imageWidth: m.image_width,
+                      imageHeight: m.image_height,
+                      reactions: [],
+                      replyToId: m.reply_to_id ?? null,
+                      replyTo: null,
+                    },
+                  ],
+                  me,
+                  (id) => nameByIdRef.current.get(id) ?? "Anonim"
+                ),
+              };
+            });
+            if (isMine) return;
+            if (key === selectedRef.current && !collapsedRef.current) {
+              setGroupUnread((prev) => ({ ...prev, [key]: 0 }));
+              const fd = new FormData();
+              fd.set("group_chat_id", String(m.group_chat_id));
+              markGroupChatRead(fd);
+            } else {
+              setGroupUnread((prev) => ({
+                ...prev,
+                [key]: (prev[key] ?? 0) + 1,
+              }));
+              const t = groupThreadsRef.current.find(
+                (x) => x.groupId === m.group_chat_id
+              );
+              notify("Nowa wiadomość", t ? t.name : "Nowa wiadomość");
+            }
+          }
+        )
+        .on(
+          "postgres_changes",
+          {
+            event: "UPDATE",
+            schema: "public",
+            table: "group_chat_messages",
+          },
+          (payload) => {
+            const m = payload.new as {
+              id: number;
+              text: string;
+              edited_at: string | null;
+              deleted_at: string | null;
+            };
+            setGroupMsgs((prev) => {
+              let changed = false;
+              const next: Record<string, ChatMessage[]> = {};
+              for (const [key, list] of Object.entries(prev)) {
+                if (list.some((x) => x.id === m.id)) {
+                  next[key] = list.map((x) =>
+                    x.id === m.id
+                      ? {
+                          ...x,
+                          text: m.text,
+                          editedAt: m.edited_at,
+                          deleted: m.deleted_at != null,
+                        }
+                      : x
+                  );
+                  changed = true;
+                } else {
+                  next[key] = list;
+                }
+              }
+              return changed ? next : prev;
+            });
+          }
+        )
+        .on(
+          "postgres_changes",
+          {
+            event: "INSERT",
+            schema: "public",
+            table: "group_chat_message_reactions",
+          },
+          (payload) => {
+            const r = payload.new as {
+              message_id: number;
+              user_id: string;
+              emoji: string;
+            };
+            setGroupMsgs((prev) => {
+              let changed = false;
+              const next: Record<string, ChatMessage[]> = {};
+              for (const [key, list] of Object.entries(prev)) {
+                if (list.some((x) => x.id === r.message_id)) {
+                  next[key] = applyReactionToMessages(
+                    list,
+                    r.message_id,
+                    r.emoji,
+                    r.user_id,
+                    true
+                  );
+                  changed = true;
+                } else {
+                  next[key] = list;
+                }
+              }
+              return changed ? next : prev;
+            });
+          }
+        )
+        .on(
+          "postgres_changes",
+          {
+            event: "DELETE",
+            schema: "public",
+            table: "group_chat_message_reactions",
+          },
+          (payload) => {
+            const r = payload.old as {
+              message_id: number;
+              user_id: string;
+              emoji: string;
+            };
+            setGroupMsgs((prev) => {
+              let changed = false;
+              const next: Record<string, ChatMessage[]> = {};
+              for (const [key, list] of Object.entries(prev)) {
+                if (list.some((x) => x.id === r.message_id)) {
+                  next[key] = applyReactionToMessages(
+                    list,
+                    r.message_id,
+                    r.emoji,
+                    r.user_id,
+                    false
+                  );
+                  changed = true;
+                } else {
+                  next[key] = list;
+                }
+              }
+              return changed ? next : prev;
+            });
+          }
+        )
+        .subscribe();
+    })();
+
+    return () => {
+      cancelled = true;
+      if (channel) supabase.removeChannel(channel);
+    };
+  }, [me]);
+
+  useEffect(() => {
     if (!lotteryState.ok && lotteryState.error) {
       setValue((v) => v || lastSentRef.current);
       setReplyTo(replyToRef.current);
@@ -2312,6 +2663,13 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
     }
   }, [zrutkaState]);
 
+  useEffect(() => {
+    if (!groupState.ok && groupState.error) {
+      setValue((v) => v || lastSentRef.current);
+      setReplyTo(replyToRef.current);
+    }
+  }, [groupState]);
+
   const photoClearRef = useRef(photo.clear);
   photoClearRef.current = photo.clear;
 
@@ -2332,16 +2690,21 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
   }, [zrutkaState]);
 
   useEffect(() => {
+    if (groupState.ok) photoClearRef.current();
+  }, [groupState]);
+
+  useEffect(() => {
     if (
       lotteryState.ok ||
       dmState.ok ||
       anonState.ok ||
       childState.ok ||
-      zrutkaState.ok
+      zrutkaState.ok ||
+      groupState.ok
     ) {
       replyToRef.current = null;
     }
-  }, [lotteryState, dmState, anonState, childState, zrutkaState]);
+  }, [lotteryState, dmState, anonState, childState, zrutkaState, groupState]);
 
   useEffect(() => {
     setLotteryMsgs((prev) => {
@@ -2434,6 +2797,40 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
       return changed ? next : prev;
     });
   }, [zrutkaThreads]);
+
+  useEffect(() => {
+    setGroupMsgs((prev) => {
+      let changed = false;
+      const next: Record<string, ChatMessage[]> = {};
+      for (const t of groupChatThreads) {
+        const key = groupKey(t.groupId);
+        const existing = prev[key] ?? [];
+        const existingIds = new Set(existing.map((m) => m.id));
+        const missing = t.messages.filter((m) => !existingIds.has(m.id));
+        if (missing.length > 0) {
+          next[key] = [...existing, ...missing].sort((a, b) => a.id - b.id);
+          changed = true;
+        } else {
+          next[key] = existing;
+        }
+      }
+      return changed ? next : prev;
+    });
+    setGroupMembers((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const t of groupChatThreads) {
+        if (
+          JSON.stringify(next[t.groupId] ?? []) !==
+          JSON.stringify(t.memberIds)
+        ) {
+          next[t.groupId] = t.memberIds;
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [groupChatThreads]);
 
   useEffect(() => {
     let cancelled = false;
@@ -2667,7 +3064,8 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
       Object.values(dmUnread).reduce((a, b) => a + b, 0) +
       Object.values(anonUnread).reduce((a, b) => a + b, 0) +
       Object.values(childUnread).reduce((a, b) => a + b, 0) +
-      Object.values(zrutkaUnread).reduce((a, b) => a + b, 0);
+      Object.values(zrutkaUnread).reduce((a, b) => a + b, 0) +
+      Object.values(groupUnread).reduce((a, b) => a + b, 0);
     onUnreadChange?.(total);
   }, [
     lotteryUnread,
@@ -2675,6 +3073,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
     anonUnread,
     childUnread,
     zrutkaUnread,
+    groupUnread,
     onUnreadChange,
   ]);
 
@@ -2723,6 +3122,15 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
     const fd = new FormData();
     fd.set("zrutka_id", String(zrutkaId));
     markZrutkaRead(fd);
+  }
+
+  function openGroup(groupId: number) {
+    const key = groupKey(groupId);
+    setSelectedKey(key);
+    setGroupUnread((prev) => ({ ...prev, [key]: 0 }));
+    const fd = new FormData();
+    fd.set("group_chat_id", String(groupId));
+    markGroupChatRead(fd);
   }
 
   async function openChildChat(childId: number) {
@@ -2824,34 +3232,219 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
     );
   }
 
-  function AnonChatToggle() {
-    const on = pickerMode === "anon";
+  function PickerModeToggle() {
+    const modes: { id: "dm" | "anon" | "group"; label: string }[] = [
+      { id: "dm", label: "Osobisty" },
+      { id: "anon", label: "Anonimowy" },
+      { id: "group", label: "Grupa" },
+    ];
     return (
-      <button
-        type="button"
-        onClick={() => setPickerMode(on ? "dm" : "anon")}
-        aria-pressed={on}
-        className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-medium ${
-          on ? "bg-violet-100 text-violet-800" : "text-ink hover:bg-mist"
-        }`}
-      >
-        <span className="flex items-center gap-2">
-          <GhostIcon />
-          Anonimowy czat
-        </span>
-        <span
-          className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${
-            on ? "bg-violet-800" : "bg-line"
-          }`}
-          aria-hidden
-        >
-          <span
-            className={`absolute top-0.5 h-4 w-4 rounded-full bg-surface transition-transform ${
-              on ? "translate-x-[18px]" : "translate-x-0.5"
+      <div className="flex gap-1 rounded-xl bg-mist p-1">
+        {modes.map((m) => (
+          <button
+            key={m.id}
+            type="button"
+            onClick={() => setPickerMode(m.id)}
+            aria-pressed={pickerMode === m.id}
+            className={`flex-1 rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors ${
+              pickerMode === m.id
+                ? "bg-surface text-ink shadow-sm"
+                : "text-muted hover:text-ink"
             }`}
-          />
-        </span>
-      </button>
+          >
+            {m.label}
+          </button>
+        ))}
+      </div>
+    );
+  }
+
+  function toggleGroupPick(id: string) {
+    setGroupSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  async function createGroupChat() {
+    const name = groupName.trim();
+    if (!name || groupSelected.size === 0 || groupCreating) return;
+    setGroupCreating(true);
+    try {
+      const supabase = createClient();
+      const { data, error } = await supabase
+        .from("group_chats")
+        .insert({ name, creator_id: me })
+        .select("id")
+        .single();
+      if (error || !data) {
+        console.error("group_chats insert:", error?.message);
+        return;
+      }
+      const gid = data.id as number;
+      const memberIds = [me, ...groupSelected];
+      const { error: membersError } = await supabase
+        .from("group_chat_members")
+        .upsert(
+          memberIds.map((user_id) => ({ group_chat_id: gid, user_id })),
+          { onConflict: "group_chat_id,user_id" }
+        );
+      if (membersError) {
+        console.error("group_chat_members upsert:", membersError.message);
+        return;
+      }
+      setGroupNew((prev) => ({
+        ...prev,
+        [gid]: {
+          groupId: gid,
+          name,
+          creatorId: me,
+          memberIds,
+          messages: [],
+          unread: 0,
+        },
+      }));
+      setGroupMembers((prev) => ({ ...prev, [gid]: memberIds }));
+      setGroupName("");
+      setGroupSelected(new Set());
+      setPickerOpen(false);
+      openGroup(gid);
+    } finally {
+      setGroupCreating(false);
+    }
+  }
+
+  function toggleGroupAddPick(id: string) {
+    setGroupAddSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function addSelectedToGroup(groupId: number) {
+    if (groupAddSelected.size === 0) return;
+    const fd = new FormData();
+    fd.set("group_chat_id", String(groupId));
+    fd.set("member_ids", [...groupAddSelected].join(","));
+    void addGroupMembers(empty, fd);
+    setGroupAddSelected(new Set());
+  }
+
+  function removeFromGroup(groupId: number, userId: string) {
+    const fd = new FormData();
+    fd.set("group_chat_id", String(groupId));
+    fd.set("user_id", userId);
+    void removeGroupMember(empty, fd);
+  }
+
+  function leaveGroup(groupId: number) {
+    const isCreator =
+      (groupChatThreads.find((x) => x.groupId === groupId)?.creatorId ??
+        groupNew[groupId]?.creatorId) === me;
+    setTopConfirm({
+      message: isCreator
+        ? "Odejdziesz z grupy, a ponieważ jesteś jej twórcą, grupa zostanie usunięta. Na pewno?"
+        : "Odejść z tej grupy?",
+      confirmLabel: isCreator ? "Odejdź i usuń" : "Odejdź",
+      tone: "danger",
+      onConfirm: () => {
+        const fd = new FormData();
+        fd.set("group_chat_id", String(groupId));
+        void leaveGroupChat(empty, fd);
+        const key = groupKey(groupId);
+        setGroupNew((prev) => {
+          if (!(groupId in prev)) return prev;
+          const next = { ...prev };
+          delete next[groupId];
+          return next;
+        });
+        setGroupMsgs((prev) => {
+          if (!(key in prev)) return prev;
+          const next = { ...prev };
+          delete next[key];
+          return next;
+        });
+        setGroupUnread((prev) => {
+          if (!(key in prev)) return prev;
+          const next = { ...prev };
+          delete next[key];
+          return next;
+        });
+        setGroupMembers((prev) => {
+          if (!(groupId in prev)) return prev;
+          const next = { ...prev };
+          delete next[groupId];
+          return next;
+        });
+        setMembersPanelOpen(false);
+        setSelectedKey(null);
+      },
+    });
+  }
+
+  function renderGroupCreateSection() {
+    return (
+      <div className="flex flex-col gap-2">
+        <input
+          type="text"
+          value={groupName}
+          onChange={(e) => setGroupName(e.target.value)}
+          maxLength={40}
+          placeholder="Nazwa grupy (max 40)"
+          autoComplete="off"
+          className="w-full rounded-xl border border-input-line bg-surface px-3 py-2.5 text-sm text-ink placeholder:text-faint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14532d]"
+        />
+        <div className="flex max-h-56 flex-col gap-1 overflow-y-auto">
+          {others.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => toggleGroupPick(p.id)}
+              aria-pressed={groupSelected.has(p.id)}
+              className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-ink hover:bg-mist"
+            >
+              <Avatar
+                name={p.fullName}
+                src={p.avatarUrl}
+                size={32}
+                online={onlineSet.has(p.id)}
+              />
+              <span className="min-w-0 flex-1 truncate">{p.fullName}</span>
+              <span
+                className={`grid h-5 w-5 shrink-0 place-items-center rounded-md border text-xs font-bold ${
+                  groupSelected.has(p.id)
+                    ? "border-[#14532d] bg-[#14532d] text-white dark:bg-accent"
+                    : "border-input-line text-transparent"
+                }`}
+                aria-hidden
+              >
+                ✓
+              </span>
+            </button>
+          ))}
+          {others.length === 0 && (
+            <p className="px-3 py-2 text-sm text-faint">
+              Brak innych uczestników.
+            </p>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={() => void createGroupChat()}
+          disabled={
+            groupCreating || !groupName.trim() || groupSelected.size === 0
+          }
+          className="w-full rounded-xl bg-[#14532d] px-4 py-2.5 text-sm font-semibold text-white hover:bg-accent-deep disabled:bg-sage-150 disabled:text-accent-deep dark:bg-accent dark:hover:bg-accent/90"
+        >
+          {groupCreating
+            ? "Tworzenie…"
+            : `Utwórz grupę${groupSelected.size ? ` (${groupSelected.size})` : ""}`}
+        </button>
+      </div>
     );
   }
 
@@ -3060,6 +3653,49 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
       });
   }
 
+  function toggleGroupReaction(
+    groupId: number,
+    messageId: number,
+    emoji: string
+  ) {
+    const key = groupKey(groupId);
+    const cur = (groupMsgs[key] ?? []).find((m) => m.id === messageId);
+    const add = !cur?.reactions.some(
+      (r) => r.emoji === emoji && r.users.includes(me)
+    );
+    setGroupMsgs((prev) => ({
+      ...prev,
+      [key]: applyReactionToMessages(
+        prev[key] ?? [],
+        messageId,
+        emoji,
+        me,
+        add
+      ),
+    }));
+    createClient()
+      .rpc("toggle_message_reaction", {
+        p_kind: 7,
+        p_message_id: messageId,
+        p_emoji: emoji,
+      })
+      .then(({ error }) => {
+        if (error) {
+          console.error("toggle_message_reaction (group):", error.message);
+          setGroupMsgs((prev) => ({
+            ...prev,
+            [key]: applyReactionToMessages(
+              prev[key] ?? [],
+              messageId,
+              emoji,
+              me,
+              !add
+            ),
+          }));
+        }
+      });
+  }
+
   // stabilny callback dla memo(MessageBubble) — zawsze woła wersję z
   // bieżącego renderu (latest ref)
   const toggleReactionRef = useRef<(messageId: number, emoji: string) => void>(
@@ -3076,6 +3712,8 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
       toggleDmReaction(sel.peerId, messageId, emoji);
     } else if (sel.kind === "zrutka") {
       toggleZrutkaReaction(sel.zrutkaId, messageId, emoji);
+    } else if (sel.kind === "group") {
+      toggleGroupReaction(sel.groupId, messageId, emoji);
     } else {
       toggleLotteryReaction(sel.key, messageId, emoji);
     }
@@ -3183,6 +3821,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
   const isAnon = selectedItem?.kind === "anon";
   const isChild = selectedItem?.kind === "child";
   const isZrutka = selectedItem?.kind === "zrutka";
+  const isGroup = selectedItem?.kind === "group";
   const zrutkaClosed =
     isZrutka && selectedItem.status === "closed";
   const pending = isAnon
@@ -3193,7 +3832,9 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
         ? dmPending
         : isZrutka
           ? zrutkaPending
-          : lotteryPending;
+          : isGroup
+            ? groupPending
+            : lotteryPending;
   const visibleListItems = filteredItems;
   const sendError =
     !anonState.ok && anonState.error
@@ -3204,9 +3845,11 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
           ? dmState.error
           : !zrutkaState.ok && zrutkaState.error
             ? zrutkaState.error
-            : !lotteryState.ok && lotteryState.error
-              ? lotteryState.error
-              : null;
+            : !groupState.ok && groupState.error
+              ? groupState.error
+              : !lotteryState.ok && lotteryState.error
+                ? lotteryState.error
+                : null;
 
   let tickCtx: {
     online: boolean;
@@ -3292,6 +3935,12 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
       selectedItem.status === "closed"
         ? "Zrzutka została zakończona — czat tylko do odczytu."
         : "Czat uczestników zrzutki.";
+  } else if (selectedItem?.kind === "group") {
+    const n = selectedItem.memberIds.length;
+    headerSubtitle =
+      n === 1
+        ? "Tylko Ty w tej grupie."
+        : `${n} ${n === 2 ? "osoba" : n < 5 ? "osoby" : "osób"} w grupie.`;
   }
 
   const selectedMsg =
@@ -3384,9 +4033,11 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
                         ? openChild(item.conversationId!)
                         : item.kind === "zrutka"
                           ? openZrutka(item.zrutkaId!)
-                          : openLottery(
-                              threads.find((x) => ltKey(x) === item.key)!
-                            )
+                          : item.kind === "group"
+                            ? openGroup(item.groupId!)
+                            : openLottery(
+                                threads.find((x) => ltKey(x) === item.key)!
+                              )
                 }
                 aria-current={selectedKey === item.key}
                 className={`flex h-16 w-full shrink-0 items-center gap-2.5 rounded-[14px] border px-3.5 text-left transition-colors ${
@@ -3397,6 +4048,8 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
               >
                 {item.kind === "zrutka" ? (
                   <ZrutkaAvatar size={44} />
+                ) : item.kind === "group" ? (
+                  <GroupAvatar size={44} />
                 ) : item.kind === "dm" ||
                   item.kind === "anon" ||
                   item.kind === "child" ? (
@@ -3564,6 +4217,8 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
                   />
                 ) : selectedItem.kind === "zrutka" ? (
                   <ZrutkaAvatar size={40} />
+                ) : selectedItem.kind === "group" ? (
+                  <GroupAvatar size={40} />
                 ) : (
                   <LotteryAvatar
                     mystery={
@@ -3605,6 +4260,21 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
                     </p>
                   )}
                 </div>
+                {selectedItem.kind === "group" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGroupAddOpen(false);
+                      setMembersPanelOpen((o) => !o);
+                    }}
+                    aria-label="Zarządzaj członkami grupy"
+                    title="Członkowie grupy"
+                    className="flex h-11 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold text-muted hover:bg-mist"
+                  >
+                    <UsersIcon />
+                    {selectedItem.memberIds.length}
+                  </button>
+                )}
               </div>
               <div className="relative min-h-0 flex-1">
                 {useMobileLayout && selectedMsg && (
@@ -3663,7 +4333,9 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
                                     ? deleteDm
                                     : isZrutka
                                       ? deleteZrutkaMessage
-                                      : deleteMessage
+                                      : isGroup
+                                        ? deleteGroupChatMessage
+                                        : deleteMessage
                               )(fd);
                               setSelectedMsgId(null);
                             },
@@ -3767,28 +4439,32 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
                           onToggleReaction={handleToggleReaction}
                           onReply={handleReply}
                           onQuoteClick={handleQuoteClick}
-                          editAction={
-                            isAnon
-                              ? editAnonDm
-                              : isChild
-                                ? editChildChatMessage
-                                : isDm
-                                  ? editDm
-                                  : isZrutka
-                                    ? editZrutkaMessage
-                                    : editMessage
-                          }
-                          deleteAction={
-                            isAnon
-                              ? deleteAnonDm
-                              : isChild
-                                ? deleteChildChatMessage
-                                : isDm
-                                  ? deleteDm
-                                  : isZrutka
-                                    ? deleteZrutkaMessage
-                                    : deleteMessage
-                          }
+                           editAction={
+                             isAnon
+                               ? editAnonDm
+                               : isChild
+                                 ? editChildChatMessage
+                                 : isDm
+                                   ? editDm
+                                   : isZrutka
+                                     ? editZrutkaMessage
+                                     : isGroup
+                                       ? editGroupChatMessage
+                                       : editMessage
+                           }
+                           deleteAction={
+                             isAnon
+                               ? deleteAnonDm
+                               : isChild
+                                 ? deleteChildChatMessage
+                                 : isDm
+                                   ? deleteDm
+                                   : isZrutka
+                                     ? deleteZrutkaMessage
+                                     : isGroup
+                                       ? deleteGroupChatMessage
+                                       : deleteMessage
+                           }
                         />
                       </SwipeToReply>
                     </Fragment>
@@ -3811,41 +4487,45 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
                     Zrzutka została zakończona. Czat jest tylko do odczytu.
                   </p>
                 ) : (
-                <form
-                  action={
-                    isAnon
-                      ? anonSend
-                      : isChild
-                        ? childSend
-                        : isDm
-                          ? dmSend
-                          : isZrutka
-                            ? zrutkaSend
-                            : lotterySend
-                  }
-                  onSubmit={(e) => {
-                    lastSentRef.current = value;
-                    replyToRef.current = replyTo;
-                    setReplyTo(null);
-                    setValue("");
-                    if (selectedKey) saveDraft(me, selectedKey, "");
-                    if (photo.file && !isAnon) {
-                      e.preventDefault();
-                      const fd = new FormData(e.currentTarget);
-                      fd.set("image", photo.file);
-                      if (photo.dims) {
-                        fd.set("image_width", String(photo.dims.width));
-                        fd.set("image_height", String(photo.dims.height));
-                      }
-                      (isChild
-                        ? childSend
-                        : isDm
-                          ? dmSend
-                          : isZrutka
-                            ? zrutkaSend
-                            : lotterySend)(fd);
-                    }
-                  }}
+                 <form
+                   action={
+                     isAnon
+                       ? anonSend
+                       : isChild
+                         ? childSend
+                         : isDm
+                           ? dmSend
+                           : isZrutka
+                             ? zrutkaSend
+                             : isGroup
+                               ? groupSend
+                               : lotterySend
+                   }
+                   onSubmit={(e) => {
+                     lastSentRef.current = value;
+                     replyToRef.current = replyTo;
+                     setReplyTo(null);
+                     setValue("");
+                     if (selectedKey) saveDraft(me, selectedKey, "");
+                     if (photo.file && !isAnon) {
+                       e.preventDefault();
+                       const fd = new FormData(e.currentTarget);
+                       fd.set("image", photo.file);
+                       if (photo.dims) {
+                         fd.set("image_width", String(photo.dims.width));
+                         fd.set("image_height", String(photo.dims.height));
+                       }
+                       (isChild
+                         ? childSend
+                         : isDm
+                           ? dmSend
+                           : isZrutka
+                             ? zrutkaSend
+                             : isGroup
+                               ? groupSend
+                               : lotterySend)(fd);
+                     }
+                   }}
                   className="flex flex-col gap-2"
                 >
                 {replyTo && (
@@ -3914,6 +4594,12 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
                     type="hidden"
                     name="zrutka_id"
                     value={selectedItem.zrutkaId}
+                  />
+                ) : isGroup ? (
+                  <input
+                    type="hidden"
+                    name="group_chat_id"
+                    value={selectedItem.groupId}
                   />
                 ) : (
                   <>
@@ -4028,36 +4714,46 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
         <BottomSheet
           open={pickerOpen}
           onClose={() => setPickerOpen(false)}
-          title={pickerMode === "anon" ? "Anonimowy czat" : "Nowy czat"}
+          title={
+            pickerMode === "anon"
+              ? "Anonimowy czat"
+              : pickerMode === "group"
+                ? "Nowa grupa"
+                : "Nowy czat"
+          }
           closeOnBackdrop
         >
           <div className="mb-1">
-            <AnonChatToggle />
+            <PickerModeToggle />
           </div>
-          <div className="flex max-h-80 flex-col gap-1 overflow-y-auto">
-            {others.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => pickParticipant(p)}
-                className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-ink hover:bg-mist"
-              >
-                <Avatar
-                    name={p.fullName}
-                    src={p.avatarUrl}
-                    size={32}
-                    online={onlineSet.has(p.id)}
-                  />
-                <span className="truncate">{p.fullName}</span>
-              </button>
-            ))}
-            {others.length === 0 && (
-              <p className="px-3 py-2 text-sm text-faint">
-                Brak innych uczestników.
-              </p>
-            )}
-            {renderKidsSection()}
-          </div>
+          {pickerMode === "group" ? (
+            renderGroupCreateSection()
+          ) : (
+            <div className="flex max-h-80 flex-col gap-1 overflow-y-auto">
+              {others.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => pickParticipant(p)}
+                  className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-ink hover:bg-mist"
+                >
+                  <Avatar
+                      name={p.fullName}
+                      src={p.avatarUrl}
+                      size={32}
+                      online={onlineSet.has(p.id)}
+                    />
+                  <span className="truncate">{p.fullName}</span>
+                </button>
+              ))}
+              {others.length === 0 && (
+                <p className="px-3 py-2 text-sm text-faint">
+                  Brak innych uczestników.
+                </p>
+              )}
+              {renderKidsSection()}
+            </div>
+          )}
           <button
             type="button"
             onClick={() => setPickerOpen(false)}
@@ -4078,41 +4774,178 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
         >
           <div className="rounded-t-2xl bg-surface p-3 shadow-lg">
             <p className="mb-1 px-1 text-sm font-semibold text-ink">
-              {pickerMode === "anon" ? "Anonimowy czat" : "Nowy czat"}
+              {pickerMode === "anon"
+                ? "Anonimowy czat"
+                : pickerMode === "group"
+                  ? "Nowa grupa"
+                  : "Nowy czat"}
             </p>
             <div className="mb-1">
-              <AnonChatToggle />
+              <PickerModeToggle />
             </div>
-            <div className="flex max-h-80 flex-col gap-1 overflow-y-auto">
-              {others.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => pickParticipant(p)}
-                  className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-ink hover:bg-mist"
-                >
-                  <Avatar
-                    name={p.fullName}
-                    src={p.avatarUrl}
-                    size={32}
-                    online={onlineSet.has(p.id)}
-                  />
-                  <span className="truncate">{p.fullName}</span>
-                </button>
-              ))}
-              {others.length === 0 && (
-                <p className="px-3 py-2 text-sm text-faint">
-                  Brak innych uczestników.
-                </p>
-              )}
-              {renderKidsSection()}
-            </div>
+            {pickerMode === "group" ? (
+              renderGroupCreateSection()
+            ) : (
+              <div className="flex max-h-80 flex-col gap-1 overflow-y-auto">
+                {others.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => pickParticipant(p)}
+                    className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-ink hover:bg-mist"
+                  >
+                    <Avatar
+                      name={p.fullName}
+                      src={p.avatarUrl}
+                      size={32}
+                      online={onlineSet.has(p.id)}
+                    />
+                    <span className="truncate">{p.fullName}</span>
+                  </button>
+                ))}
+                {others.length === 0 && (
+                  <p className="px-3 py-2 text-sm text-faint">
+                    Brak innych uczestników.
+                  </p>
+                )}
+                {renderKidsSection()}
+              </div>
+            )}
             <button
               type="button"
               onClick={() => setPickerOpen(false)}
               className="mt-2 w-full rounded-xl px-4 py-2 text-sm font-medium text-muted hover:bg-mist"
             >
               Anuluj
+            </button>
+          </div>
+        </Presence>
+      )}
+      {isGroup && selectedItem && membersPanelOpen && (
+        <Presence
+          open
+          className="fixed inset-0 z-50 flex items-end justify-center"
+          onClick={() => setMembersPanelOpen(false)}
+          backdrop
+          sheetClassName="relative w-full max-w-md"
+          sheetOnClick={(e) => e.stopPropagation()}
+        >
+          <div className="max-h-[80vh] overflow-y-auto rounded-t-2xl bg-surface p-3 shadow-lg">
+            <p className="mb-2 px-1 text-sm font-semibold text-ink">
+              Członkowie ({selectedItem.memberIds.length})
+            </p>
+            <div className="flex flex-col gap-1">
+              {selectedItem.memberIds.map((id) => {
+                const isCreator = selectedItem.creatorId === id;
+                return (
+                  <div
+                    key={id}
+                    className="flex items-center gap-2.5 rounded-xl px-3 py-2"
+                  >
+                    <Avatar
+                      name={nameById.get(id) ?? id}
+                      src={null}
+                      size={32}
+                      online={onlineSet.has(id)}
+                    />
+                    <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">
+                      {nameById.get(id) ?? id}
+                      {id === me && (
+                        <span className="ml-1 text-xs text-faint">(Ty)</span>
+                      )}
+                      {isCreator && (
+                        <span className="ml-1 text-xs text-faint">
+                          (twórca)
+                        </span>
+                      )}
+                    </span>
+                    {selectedItem.creatorId === me && !isCreator && (
+                      <button
+                        type="button"
+                        onClick={() => removeFromGroup(selectedItem.groupId, id)}
+                        aria-label={`Usuń ${nameById.get(id) ?? id} z grupy`}
+                        className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-danger hover:bg-danger-soft"
+                      >
+                        ×
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            {selectedItem.creatorId === me && (
+              <div className="mt-3 border-t border-line pt-2">
+                <button
+                  type="button"
+                  onClick={() => setGroupAddOpen((o) => !o)}
+                  className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-ink hover:bg-mist"
+                >
+                  <span className="flex items-center gap-2">
+                    <UsersIcon />
+                    Dodaj osoby
+                  </span>
+                  <span className="text-muted">{groupAddOpen ? "−" : "+"}</span>
+                </button>
+                {groupAddOpen && (
+                  <div className="mt-1 flex flex-col gap-1">
+                    {others
+                      .filter((p) => !selectedItem.memberIds.includes(p.id))
+                      .map((p) => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => toggleGroupAddPick(p.id)}
+                          aria-pressed={groupAddSelected.has(p.id)}
+                          className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-ink hover:bg-mist"
+                        >
+                          <Avatar
+                            name={p.fullName}
+                            src={p.avatarUrl}
+                            size={32}
+                            online={onlineSet.has(p.id)}
+                          />
+                          <span className="min-w-0 flex-1 truncate">
+                            {p.fullName}
+                          </span>
+                          <span
+                            className={`grid h-5 w-5 shrink-0 place-items-center rounded-md border text-xs font-bold ${
+                              groupAddSelected.has(p.id)
+                                ? "border-[#14532d] bg-[#14532d] text-white dark:bg-accent"
+                                : "border-input-line text-transparent"
+                            }`}
+                            aria-hidden
+                          >
+                            ✓
+                          </span>
+                        </button>
+                      ))}
+                    {others.every((p) =>
+                      selectedItem.memberIds.includes(p.id)
+                    ) && (
+                      <p className="px-3 py-2 text-sm text-faint">
+                        Wszyscy uczestnicy są już w grupie.
+                      </p>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => addSelectedToGroup(selectedItem.groupId)}
+                      disabled={groupAddSelected.size === 0}
+                      className="mt-1 w-full rounded-xl bg-[#14532d] px-4 py-2 text-sm font-semibold text-white hover:bg-accent-deep disabled:bg-sage-150 disabled:text-accent-deep dark:bg-accent"
+                    >
+                      Dodaj ({groupAddSelected.size})
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => leaveGroup(selectedItem.groupId)}
+              className="mt-3 w-full rounded-xl border border-danger px-4 py-2.5 text-sm font-semibold text-danger hover:bg-danger-soft"
+            >
+              {selectedItem.creatorId === me
+                ? "Odejdź i usuń grupę"
+                : "Odejdź z grupy"}
             </button>
           </div>
         </Presence>

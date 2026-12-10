@@ -5,6 +5,7 @@ import {
   type ChildChatThread,
   type DmParticipant,
   type DmThread,
+  type GroupChatThread,
   type Thread,
   type ZrutkaChatThread,
 } from "@/components/chats-panel";
@@ -47,6 +48,8 @@ export default async function Home() {
     { data: childReservationRows },
     { data: zrutkaRows },
     { data: zrutkaMemberRows },
+    { data: groupChatRows },
+    { data: groupChatMemberRows },
     { data: playlistTrackRows },
   ] = await Promise.all([
     supabase
@@ -142,6 +145,13 @@ export default async function Home() {
       .from("zrutka_members")
       .select("zrutka_id, user_id, share, joined_at"),
     supabase
+      .from("group_chats")
+      .select("id, name, creator_id, created_at")
+      .order("created_at"),
+    supabase
+      .from("group_chat_members")
+      .select("group_chat_id, user_id, joined_at"),
+    supabase
       .from("playlist_tracks")
       .select(
         "id, user_id, track_id, name, artists, track_url, duration_ms, cover_path, status, added_at, profiles(full_name, avatar_path, avatar_updated_at, oauth_avatar_url)"
@@ -219,6 +229,17 @@ export default async function Home() {
     zrutka_id: number;
     user_id: string;
     share: number;
+    joined_at: string;
+  }[];
+  const groupChats = (groupChatRows ?? []) as {
+    id: number;
+    name: string;
+    creator_id: string;
+    created_at: string;
+  }[];
+  const groupChatMembers = (groupChatMemberRows ?? []) as {
+    group_chat_id: number;
+    user_id: string;
     joined_at: string;
   }[];
   const zrutkaByWish = new Map<number, ChildWishZrutka>();
@@ -999,6 +1020,95 @@ export default async function Home() {
     };
   });
 
+  const myGroupChatIds = new Set(
+    groupChatMembers
+      .filter((m) => m.user_id === user.id)
+      .map((m) => m.group_chat_id)
+  );
+  const myGroupChatRows = groupChats.filter((g) => myGroupChatIds.has(g.id));
+  const myGroupChatIdList = myGroupChatRows.map((g) => g.id);
+  const [
+    { data: groupChatMsgRows },
+    { data: groupChatReadRows },
+    { data: groupChatReactionRows },
+  ] = await Promise.all([
+    myGroupChatIdList.length > 0
+      ? supabase
+          .from("group_chat_messages")
+          .select(
+            "id, group_chat_id, sender_id, text, image_path, image_width, image_height, reply_to_id, created_at, edited_at, deleted_at"
+          )
+          .in("group_chat_id", myGroupChatIdList)
+          .order("created_at")
+      : Promise.resolve({ data: [] as unknown[] }),
+    myGroupChatIdList.length > 0
+      ? supabase
+          .from("group_chat_reads")
+          .select("group_chat_id, last_read_at")
+          .eq("user_id", user.id)
+          .in("group_chat_id", myGroupChatIdList)
+      : Promise.resolve({ data: [] as unknown[] }),
+    supabase
+      .from("group_chat_message_reactions")
+      .select("message_id, user_id, emoji"),
+  ]);
+  const groupChatMsgsAll = (groupChatMsgRows ?? []) as {
+    id: number;
+    group_chat_id: number;
+    sender_id: string;
+    text: string;
+    image_path: string | null;
+    image_width: number | null;
+    image_height: number | null;
+    reply_to_id: number | null;
+    created_at: string;
+    edited_at: string | null;
+    deleted_at: string | null;
+  }[];
+  const groupChatReads = (groupChatReadRows ?? []) as {
+    group_chat_id: number;
+    last_read_at: string;
+  }[];
+  const groupChatReactionsByMsg =
+    reactionRowsByMessage(groupChatReactionRows);
+  const groupChatThreads: GroupChatThread[] = myGroupChatRows.map((g) => {
+    const convMsgs = groupChatMsgsAll.filter((m) => m.group_chat_id === g.id);
+    const read = groupChatReads.find((r) => r.group_chat_id === g.id);
+    return {
+      groupId: g.id,
+      name: g.name,
+      creatorId: g.creator_id,
+      memberIds: groupChatMembers
+        .filter((m) => m.group_chat_id === g.id)
+        .map((m) => m.user_id),
+      messages: attachReplies(
+        convMsgs.map((m) => ({
+          id: m.id,
+          senderId: m.sender_id,
+          senderName: nameById.get(m.sender_id) ?? "??",
+          text: m.text,
+          createdAt: m.created_at,
+          editedAt: m.edited_at,
+          deleted: m.deleted_at != null,
+          imageUrl: m.image_path ? `${photoBase}/${m.image_path}` : null,
+          imageWidth: m.image_width,
+          imageHeight: m.image_height,
+          reactions: reactionsFor(groupChatReactionsByMsg, m.id),
+          replyToId: m.reply_to_id,
+          replyTo: null,
+        })),
+        user.id,
+        (id) => nameById.get(id) ?? "Anonim"
+      ),
+      unread: convMsgs.filter(
+        (m) =>
+          m.deleted_at == null &&
+          m.sender_id !== user.id &&
+          (!read || m.created_at > read.last_read_at)
+      ).length,
+    };
+  });
+
   const gifts: GiftsData =
     lotteryDone && listGift && themeGift
       ? { kind: "done", listGift, themeGift, giftReady: profile?.gift_ready ?? false }
@@ -1025,6 +1135,7 @@ export default async function Home() {
         anonThreads,
         childThreads: childChatThreads,
         zrutkaThreads: zrutkaChatThreads,
+        groupChatThreads,
         kids: kids.map((k) => ({
           id: k.id,
           name: k.name,

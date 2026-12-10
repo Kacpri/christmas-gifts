@@ -51,6 +51,7 @@ import {
   type ChildPickerItem,
   type DmParticipant,
   type DmThread,
+  type GroupChatThread,
   type Thread,
   type ZrutkaChatThread,
 } from "@/components/chats-panel";
@@ -1331,6 +1332,7 @@ export function Dashboard({
     anonThreads: AnonDmThread[];
     childThreads: ChildChatThread[];
     zrutkaThreads: ZrutkaChatThread[];
+    groupChatThreads: GroupChatThread[];
     kids: ChildPickerItem[];
   };
   groupChat: { me: string; messages: ChatMessage[] };
@@ -2408,6 +2410,7 @@ export function Dashboard({
                   anonThreads={chats.anonThreads}
                   childThreads={chats.childThreads}
                   zrutkaThreads={chats.zrutkaThreads}
+                  groupChatThreads={chats.groupChatThreads}
                   kids={chats.kids}
                   openChildRequest={openChildRequest}
                   onOpenChildHandled={handleOpenChildHandled}
