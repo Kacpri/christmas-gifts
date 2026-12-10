@@ -24,8 +24,8 @@ export async function createClient() {
               cookieStore.set(name, value, options)
             );
           } catch {
-            // Wywoływane z Server Componenta — można ignorować,
-            // gdy sesję odświeża middleware.
+            // Wywoływane z Server Componenta — setowanie ciasteczek
+            // może nie działać po rozpoczęciu renderu.
           }
         },
       },

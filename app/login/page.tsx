@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useTransition, useState } from "react";
+import { useEffect, useTransition, useState } from "react";
 
 import { createClient } from "@/lib/supabase/client";
 
@@ -11,6 +11,13 @@ export default function LoginPage() {
   const [info, setInfo] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+
+  useEffect(() => {
+    const supabase = createClient();
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session) window.location.replace("/");
+    });
+  }, []);
 
   function signInWithGoogle() {
     setError(null);
