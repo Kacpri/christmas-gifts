@@ -176,7 +176,7 @@ html[data-theme="dark"] ::-webkit-scrollbar-thumb {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: 6px;
+  margin-top: -12px;
 }
 
 .reactions-received {

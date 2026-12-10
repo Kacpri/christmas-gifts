@@ -133,7 +133,7 @@ function TimeTicks({
         <span
           title={label}
           aria-label={label}
-          className={`ml-1 inline-flex items-center ${
+          className={`ml-1 inline-flex translate-y-[1px] items-center ${
             status === "read" ? "text-sky-300" : "text-white/70"
           }`}
         >
@@ -850,7 +850,7 @@ export function SwipeToReply({
         return;
       }
     }
-    setDragDx(Math.max(0, Math.min(SWIPE_REVEAL, Math.abs(dx))) * dir);
+    setDragDx(Math.max(0, Math.abs(dx)) * dir);
   };
 
   const onTouchEnd = () => {
@@ -876,7 +876,7 @@ export function SwipeToReply({
     >
       <span
         aria-hidden
-        className={`pointer-events-none absolute top-1/2 z-0 grid h-10 w-10 place-items-center rounded-full bg-surface text-ink shadow-sm ${
+        className={`pointer-events-none absolute top-1/2 z-0 grid h-10 w-10 place-items-center text-ink ${
           isOwn ? "right-0" : "left-0"
         }`}
         style={{

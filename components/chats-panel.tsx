@@ -716,7 +716,6 @@ type ChatsPanelProps = {
   me: string;
   threads: Thread[];
   lotteryDone: boolean;
-  lateJoiner: boolean;
   collapsed: boolean;
   participants: DmParticipant[];
   dmThreads: DmThread[];
@@ -736,7 +735,6 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
       me,
       threads,
       lotteryDone,
-      lateJoiner,
       collapsed,
       participants,
       dmThreads,
@@ -3793,24 +3791,17 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
     return () => document.removeEventListener("click", onDocClick);
   }, [pinnedMsgId]);
 
-  if (lateJoiner) {
+  const hasAnyThread =
+    (lotteryDone && threads.length > 0) ||
+    dmThreads.length > 0 ||
+    anonThreads.length > 0 ||
+    childThreads.length > 0 ||
+    zrutkaThreads.length > 0 ||
+    groupChatThreads.length > 0;
+  if (!hasAnyThread) {
     return (
       <p className="mt-1 text-sm text-muted">
-        Czaty są dostępne tylko dla uczestników losowania.
-      </p>
-    );
-  }
-
-  if (
-    !lotteryDone &&
-    dmThreads.length === 0 &&
-    anonThreads.length === 0 &&
-    childThreads.length === 0 &&
-    zrutkaThreads.length === 0
-  ) {
-    return (
-      <p className="mt-1 text-sm text-muted">
-        Czaty pojawią się po losowaniu.
+        Brak czatów. Stwórz pierwszy, klikając &bdquo;Nowy czat&rdquo;.
       </p>
     );
   }

@@ -2306,8 +2306,7 @@ export function Dashboard({
         activePanel={activePanel}
       />
 
-      {chats.lotteryDone && (
-        <>
+      <>
           <button
             type="button"
             onClick={() => setChatOpen(true)}
@@ -2403,7 +2402,6 @@ export function Dashboard({
                   me={chats.me}
                   threads={chats.threads}
                   lotteryDone={chats.lotteryDone}
-                  lateJoiner={chats.lateJoiner}
                   collapsed={!chatOpen}
                   participants={chats.participants}
                   dmThreads={chats.dmThreads}
@@ -2419,8 +2417,7 @@ export function Dashboard({
               </div>
             </div>
           </div>
-        </>
-      )}
+      </>
 
       {hydrated && (
           <div
