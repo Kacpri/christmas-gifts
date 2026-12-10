@@ -311,11 +311,7 @@ function MessageBubbleBase({
     <>
       <div
         className={`relative z-1 flex max-w-[min(75%,30rem)] flex-col ${
-          editing
-            ? "min-w-48"
-            : message.reactions.length > 0
-              ? "pb-6"
-              : ""
+          editing ? "min-w-48" : ""
         }`}
       >
       {!isOwn &&

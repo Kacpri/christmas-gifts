@@ -173,22 +173,19 @@ html[data-theme="dark"] ::-webkit-scrollbar-thumb {
 }
 
 .reactions {
-  position: absolute;
-  bottom: 6px;
-  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  width: fit-content;
-  max-width: 100%;
+  margin-top: 6px;
 }
 
 .reactions-received {
-  left: 10px;
+  padding-left: 10px;
 }
 
 .reactions-own {
-  right: 10px;
+  justify-content: flex-end;
+  padding-right: 10px;
 }
 
 .reactions button:focus-visible {
