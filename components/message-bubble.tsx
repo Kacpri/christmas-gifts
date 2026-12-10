@@ -793,7 +793,7 @@ function MessageBubbleBase({
 export const MessageBubble = memo(MessageBubbleBase);
 
 const SWIPE_REVEAL = 126;
-const SWIPE_THRESHOLD = 80;
+const ICON_HIDE = 56;
 
 export function SwipeToReply({
   id,
@@ -855,7 +855,7 @@ export function SwipeToReply({
 
   const onTouchEnd = () => {
     if (horizontalRef.current) {
-      if (Math.abs(dragDx) >= SWIPE_THRESHOLD) {
+      if (Math.abs(dragDx) >= SWIPE_REVEAL) {
         onReply(message);
       }
       setDragDx(0);
@@ -876,11 +876,19 @@ export function SwipeToReply({
     >
       <span
         aria-hidden
-        className={`pointer-events-none absolute top-1/2 z-0 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-surface text-ink shadow-sm ${
+        className={`pointer-events-none absolute top-1/2 z-0 grid h-10 w-10 place-items-center rounded-full bg-surface text-ink shadow-sm ${
           isOwn ? "right-0" : "left-0"
         }`}
         style={{
           opacity: dragging ? Math.min(1, Math.abs(dragDx) / SWIPE_REVEAL) : 0,
+          transform: `translate(${
+            (isOwn ? 1 : -1) *
+            ICON_HIDE *
+            (1 - Math.min(1, Math.abs(dragDx) / SWIPE_REVEAL))
+          }px, -50%)`,
+          transition: dragging
+            ? "none"
+            : "transform 200ms ease-out, opacity 200ms ease-out",
         }}
       >
         <ReplyIcon />
