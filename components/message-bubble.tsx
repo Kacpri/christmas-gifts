@@ -159,7 +159,6 @@ function MessageBubbleBase({
   showName = true,
   hasTail = true,
   pinned = false,
-  highlighted = false,
   editSignal = null,
   onBubbleClick,
   onLongPress,
@@ -181,7 +180,6 @@ function MessageBubbleBase({
   showName?: boolean;
   hasTail?: boolean;
   pinned?: boolean;
-  highlighted?: boolean;
   editSignal?: { id: number; n: number } | null;
   onBubbleClick?: (id: number) => void;
   onLongPress?: (message: ChatMessage) => void;
@@ -333,7 +331,7 @@ function MessageBubbleBase({
             : `border border-[var(--chat-bubble-border)] bg-surface ${
                 hasTail ? "rounded-[16px_16px_16px_6px]" : "rounded-[16px]"
               }`
-        } ${highlighted ? "ring-2 ring-[#14532d]/30 dark:ring-[#7cc99a]/40" : ""}`}
+        }`}
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
         onClick={() => {
@@ -802,6 +800,7 @@ export function SwipeToReply({
   disabled,
   onReply,
   className,
+  highlighted = false,
   children,
 }: {
   id: number;
@@ -810,6 +809,7 @@ export function SwipeToReply({
   disabled?: boolean;
   onReply: (message: ChatMessage) => void;
   className?: string;
+  highlighted?: boolean;
   children: ReactNode;
 }) {
   const isDesktop = useMediaQuery("(min-width: 768px)");
@@ -821,7 +821,10 @@ export function SwipeToReply({
 
   if (isDesktop || disabled) {
     return (
-      <div data-msg-id={id} className={className}>
+      <div
+        data-msg-id={id}
+        className={`${className ?? ""} ${highlighted ? "bg-sage-100" : ""}`}
+      >
         {children}
       </div>
     );
@@ -868,7 +871,7 @@ export function SwipeToReply({
   return (
     <div
       data-msg-id={id}
-      className="relative touch-pan-y"
+      className={`relative touch-pan-y ${highlighted ? "bg-sage-100" : ""}`}
       onTouchStart={onTouchStart}
       onTouchMove={onTouchMove}
       onTouchEnd={onTouchEnd}

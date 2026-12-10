@@ -1475,7 +1475,9 @@ export function Dashboard({
       if (!chatOpenRef.current) return;
       const panel = chatsPanelRef.current;
       if (panel && panel.goBack()) {
-        window.history.pushState({ chat: 1 }, "");
+        window.setTimeout(() => {
+          if (chatOpenRef.current) window.history.pushState({ chat: 1 }, "");
+        }, 0);
         return;
       }
       chatEntryActive.current = false;

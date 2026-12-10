@@ -4433,6 +4433,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
                         isOwn={m.senderId === me}
                         disabled={m.deleted}
                         onReply={handleReply}
+                        highlighted={selectedMsgId === m.id}
                         className={`flex ${
                           m.senderId === me ? "justify-end" : "justify-start"
                         } ${inGroup ? "mt-0.5" : prev ? "mt-3" : ""}`}
@@ -4446,7 +4447,6 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
                           showName={!inGroup}
                           hasTail={!nextInGroup}
                           pinned={pinnedMsgId === m.id}
-                          highlighted={selectedMsgId === m.id}
                           editSignal={editSignal}
                           onBubbleClick={handleBubbleClick}
                           onLongPress={handleLongPress}
