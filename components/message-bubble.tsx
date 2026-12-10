@@ -133,7 +133,7 @@ function TimeTicks({
         <span
           title={label}
           aria-label={label}
-          className={`ml-1 inline-flex ${
+          className={`ml-1 inline-flex items-center ${
             status === "read" ? "text-sky-300" : "text-white/70"
           }`}
         >
@@ -203,6 +203,7 @@ function MessageBubbleBase({
   const bubbleRef = useRef<HTMLDivElement>(null);
   const suppressClickRef = useRef(false);
   const lastTouchAtRef = useRef(0);
+  const lastTouchEndAtRef = useRef(0);
   const [hovered, setHovered] = useState(false);
   const isDesktop = useMediaQuery("(min-width: 768px)");
 
@@ -379,6 +380,7 @@ function MessageBubbleBase({
         onTouchEnd={
           canTouch
             ? () => {
+                lastTouchEndAtRef.current = Date.now();
                 if (touchTimer.current != null) {
                   window.clearTimeout(touchTimer.current);
                   touchTimer.current = null;
@@ -674,9 +676,13 @@ function MessageBubbleBase({
           <>
             <div
               className="fixed inset-0 z-[60]"
-              onClick={() => setPicker(null)}
+              onClick={() => {
+                if (Date.now() - lastTouchEndAtRef.current < 400) return;
+                setPicker(null);
+              }}
               onContextMenu={(e) => {
                 e.preventDefault();
+                if (Date.now() - lastTouchAtRef.current < 1000) return;
                 setPicker(null);
               }}
             />
@@ -797,7 +803,7 @@ export function SwipeToReply({
     >
       <span
         aria-hidden
-        className={`pointer-events-none absolute top-1/2 z-0 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full border border-input-line bg-surface text-ink shadow-sm ${
+        className={`pointer-events-none absolute top-1/2 z-0 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-surface text-ink shadow-sm ${
           isOwn ? "right-0" : "left-0"
         }`}
         style={{

@@ -3045,7 +3045,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
   const handleBubbleClick = useCallback(
     (id: number) => {
       if (isDesktop) {
-        setPinnedMsgId((p) => (p === id ? null : id));
+        setPinnedMsgId(id);
       } else {
         setSelectedMsgId((s) => (s === id ? null : id));
       }
@@ -3532,7 +3532,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
                         handleReply(selectedMsg);
                         setSelectedMsgId(null);
                       }}
-                      className="flex h-10 w-10 items-center justify-center rounded-lg border border-line bg-surface text-muted transition-colors hover:bg-mist hover:text-ink"
+                      className="flex h-10 w-10 items-center justify-center rounded-lg text-muted transition-colors hover:bg-mist hover:text-ink"
                     >
                       <TopReplyIcon />
                     </button>
@@ -3546,7 +3546,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
                           setEditSignal({ id: selectedMsg.id, n: Date.now() });
                           setSelectedMsgId(null);
                         }}
-                        className="flex h-10 w-10 items-center justify-center rounded-lg border border-line bg-surface text-muted transition-colors hover:bg-mist hover:text-ink"
+                        className="flex h-10 w-10 items-center justify-center rounded-lg text-muted transition-colors hover:bg-mist hover:text-ink"
                       >
                         <TopPencilIcon />
                       </button>
@@ -3580,7 +3580,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
                             },
                           });
                         }}
-                        className="flex h-10 w-10 items-center justify-center rounded-lg border border-line bg-surface text-danger transition-colors hover:bg-danger-soft"
+                        className="flex h-10 w-10 items-center justify-center rounded-lg text-danger transition-colors hover:bg-danger-soft"
                       >
                         <TopTrashIcon />
                       </button>
@@ -3594,7 +3594,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
                           e.stopPropagation();
                           handleCopy(selectedMsg.text);
                         }}
-                        className="flex h-10 w-10 items-center justify-center rounded-lg border border-line bg-surface text-muted transition-colors hover:bg-mist hover:text-ink"
+                        className="flex h-10 w-10 items-center justify-center rounded-lg text-muted transition-colors hover:bg-mist hover:text-ink"
                       >
                         <TopCopyIcon />
                       </button>
