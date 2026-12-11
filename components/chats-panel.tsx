@@ -3995,19 +3995,15 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
                 : "min-h-0 w-[300px] shrink-0 pb-3"
           }`}
         >
-          {!useMobileLayout && (
+          {!useMobileLayout && !listCollapsed && (
             <button
               type="button"
-              onClick={() => setListCollapsed((c) => !c)}
-              aria-label={
-                listCollapsed ? "Pokaż listę czatów" : "Zwiń listę czatów"
-              }
-              title={
-                listCollapsed ? "Pokaż listę czatów" : "Zwiń listę czatów"
-              }
-              className="absolute -right-3 top-1/2 z-10 flex h-11 w-6 -translate-y-1/2 items-center justify-center rounded-r-lg border border-l-0 border-input-line bg-surface text-muted shadow-sm transition-colors hover:bg-mist hover:text-ink"
+              onClick={() => setListCollapsed(true)}
+              aria-label="Zwiń listę czatów"
+              title="Zwiń listę czatów"
+              className="absolute -right-3.5 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-input-line bg-surface text-muted shadow-sm transition-colors hover:bg-mist hover:text-ink"
             >
-              {listCollapsed ? <ChevronRightIcon /> : <ChevronLeftIcon />}
+              <ChevronLeftIcon />
             </button>
           )}
           <div className="relative">
@@ -4210,7 +4206,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
               onClick={() => setListCollapsed(false)}
               aria-label="Pokaż listę czatów"
               title="Pokaż listę czatów"
-              className="absolute -left-3 top-1/2 z-10 flex h-11 w-6 -translate-y-1/2 items-center justify-center rounded-l-lg border border-r-0 border-input-line bg-surface text-muted shadow-sm transition-colors hover:bg-mist hover:text-ink"
+              className="absolute -left-3.5 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-input-line bg-surface text-muted shadow-sm transition-colors hover:bg-mist hover:text-ink"
             >
               <ChevronRightIcon />
             </button>
