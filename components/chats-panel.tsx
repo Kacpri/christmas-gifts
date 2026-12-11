@@ -3984,13 +3984,15 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
           useMobileLayout ? "" : "flex-row"
         }`}
       >
-        {(useMobileLayout || !listCollapsed) &&
-          (!useMobileLayout || !selectedItem) && (
+        {(useMobileLayout && !selectedItem) ||
+          (!useMobileLayout && (!listCollapsed || true)) && (
         <div
-          className={`relative flex flex-col gap-3 ${
+          className={`relative flex flex-col gap-3 overflow-hidden transition-[width] duration-200 ease-in-out ${
             useMobileLayout
               ? "min-h-0 flex-1"
-              : "min-h-0 w-[300px] shrink-0 pb-3"
+              : listCollapsed
+                ? "min-h-0 w-0 shrink-0 pb-3"
+                : "min-h-0 w-[300px] shrink-0 pb-3"
           }`}
         >
           {!useMobileLayout && (
