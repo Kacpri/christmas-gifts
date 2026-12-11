@@ -823,7 +823,9 @@ export function SwipeToReply({
     return (
       <div
         data-msg-id={id}
-        className={`${className ?? ""} ${highlighted ? "bg-sage-100" : ""}`}
+        className={`${className ?? ""} ${
+          highlighted ? "bg-sage-100 dark:bg-sage-150" : ""
+        }`}
       >
         {children}
       </div>
@@ -871,7 +873,7 @@ export function SwipeToReply({
   return (
     <div
       data-msg-id={id}
-      className={`relative touch-pan-y ${highlighted ? "bg-sage-100" : ""}`}
+      className="relative touch-pan-y"
       onTouchStart={onTouchStart}
       onTouchMove={onTouchMove}
       onTouchEnd={onTouchEnd}
@@ -897,7 +899,9 @@ export function SwipeToReply({
         <ReplyIcon />
       </span>
       <div
-        className={className}
+        className={`${className ?? ""} ${
+          highlighted ? "bg-sage-100 dark:bg-sage-150" : ""
+        }`}
         style={{
           transform: dragDx !== 0 ? `translateX(${dragDx}px)` : undefined,
           transition: dragging ? "none" : "transform 200ms ease-out",

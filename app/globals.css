@@ -176,18 +176,18 @@ html[data-theme="dark"] ::-webkit-scrollbar-thumb {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: -12px;
+  margin-top: -8px;
   position: relative;
   z-index: 10;
 }
 
 .reactions-received {
-  padding-left: 10px;
+  padding-left: 6px;
 }
 
 .reactions-own {
   justify-content: flex-end;
-  padding-right: 10px;
+  padding-right: 6px;
 }
 
 .reactions button:focus-visible {

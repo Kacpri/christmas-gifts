@@ -1438,46 +1438,45 @@ export function Dashboard({
   const lastActivePanel = useRef<PanelId | null>(null);
   const chatOpenRef = useRef(chatOpen);
   chatOpenRef.current = chatOpen;
-  const chatBackSyncing = useRef(false);
+  const chatBackSyncing = useRef(0);
   const chatEntryActive = useRef(false);
 
   useEffect(() => {
-    const syncPop = () => {
-      chatBackSyncing.current = true;
-      window.history.back();
+    const syncPop = (n = 1) => {
+      chatBackSyncing.current += n;
+      window.history.go(-n);
       window.setTimeout(() => {
-        chatBackSyncing.current = false;
+        chatBackSyncing.current = Math.max(0, chatBackSyncing.current - n);
       }, 500);
     };
     if (isDesktop) {
       if (chatEntryActive.current) {
         chatEntryActive.current = false;
-        syncPop();
+        const depth = chatsPanelRef.current?.level ?? 0;
+        syncPop(depth + 1);
       }
       return;
     }
     if (chatOpen) {
-      window.history.pushState({ chat: 1 }, "");
+      window.history.pushState({ chat: 1, level: 0 }, "");
       chatEntryActive.current = true;
     } else if (chatEntryActive.current) {
       chatEntryActive.current = false;
-      syncPop();
+      const depth = chatsPanelRef.current?.level ?? 0;
+      syncPop(depth + 1);
     }
   }, [chatOpen, isDesktop]);
 
   useEffect(() => {
     if (isDesktop) return;
     const onPop = () => {
-      if (chatBackSyncing.current) {
-        chatBackSyncing.current = false;
+      if (chatBackSyncing.current > 0) {
+        chatBackSyncing.current -= 1;
         return;
       }
       if (!chatOpenRef.current) return;
       const panel = chatsPanelRef.current;
       if (panel && panel.goBack()) {
-        window.setTimeout(() => {
-          if (chatOpenRef.current) window.history.pushState({ chat: 1 }, "");
-        }, 0);
         return;
       }
       chatEntryActive.current = false;

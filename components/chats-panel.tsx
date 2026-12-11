@@ -710,6 +710,7 @@ function saveDraft(me: string, key: string, text: string) {
 export type ChatsPanelHandle = {
   openNewChat: () => void;
   goBack: () => boolean;
+  readonly level: number;
 };
 
 type ChatsPanelProps = {
@@ -941,9 +942,24 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
         setSelectedKey(null);
         return true;
       },
+      get level() {
+        return pickerOpen || selectedKey ? 1 : 0;
+      },
     }),
     [useMobileLayout, pickerOpen, selectedKey]
   );
+  const chatLevel = pickerOpen || selectedKey ? 1 : 0;
+  const prevChatLevelRef = useRef(0);
+  useEffect(() => {
+    if (!useMobileLayout) {
+      prevChatLevelRef.current = chatLevel;
+      return;
+    }
+    if (chatLevel > prevChatLevelRef.current) {
+      window.history.pushState({ chat: 1, level: 1 }, "");
+    }
+    prevChatLevelRef.current = chatLevel;
+  }, [chatLevel, useMobileLayout]);
   const loadOlderAnchorRef = useRef<{ top: number; height: number } | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const chipsRef = useRef<HTMLDivElement>(null);
@@ -4177,7 +4193,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
                 {useMobileLayout && (
                   <button
                     type="button"
-                    onClick={() => setSelectedKey(null)}
+                    onClick={() => window.history.back()}
                     aria-label="Wróć do listy czatów"
                     className="-ml-2 flex h-11 shrink-0 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-muted hover:bg-mist"
                   >
@@ -4295,8 +4311,22 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
                 {useMobileLayout && selectedMsg && (
                   <div
                     onClick={() => setSelectedMsgId(null)}
-                    className="absolute inset-x-0 top-0 z-20 flex items-center gap-1 rounded-t-[14px] bg-[#eef5f0]/95 px-1 py-1 shadow-sm backdrop-blur-sm dark:bg-sage-100/95"
+                    className="absolute inset-x-0 top-0 z-20 flex items-center justify-end gap-1 rounded-t-[14px] bg-[#eef5f0]/95 px-1 py-1 shadow-sm backdrop-blur-sm dark:bg-sage-100/95"
                   >
+                    {selectedMsg.text && !selectedMsg.deleted && (
+                      <button
+                        type="button"
+                        aria-label="Kopiuj"
+                        title="Kopiuj"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleCopy(selectedMsg.text);
+                        }}
+                        className="flex h-10 w-10 items-center justify-center rounded-lg text-muted transition-colors hover:bg-mist hover:text-ink"
+                      >
+                        <TopCopyIcon />
+                      </button>
+                    )}
                     <button
                       type="button"
                       aria-label="Odpowiedz"
@@ -4359,20 +4389,6 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
                         className="flex h-10 w-10 items-center justify-center rounded-lg text-danger transition-colors hover:bg-danger-soft"
                       >
                         <TopTrashIcon />
-                      </button>
-                    )}
-                    {selectedMsg.text && !selectedMsg.deleted && (
-                      <button
-                        type="button"
-                        aria-label="Kopiuj"
-                        title="Kopiuj"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleCopy(selectedMsg.text);
-                        }}
-                        className="flex h-10 w-10 items-center justify-center rounded-lg text-muted transition-colors hover:bg-mist hover:text-ink"
-                      >
-                        <TopCopyIcon />
                       </button>
                     )}
                   </div>
@@ -4734,7 +4750,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
       {!isDesktop && (
         <BottomSheet
           open={pickerOpen}
-          onClose={() => setPickerOpen(false)}
+          onClose={() => window.history.back()}
           title={
             pickerMode === "anon"
               ? "Anonimowy czat"
@@ -4777,7 +4793,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
           )}
           <button
             type="button"
-            onClick={() => setPickerOpen(false)}
+            onClick={() => window.history.back()}
             className="mt-2 w-full rounded-xl px-4 py-2 text-sm font-medium text-muted hover:bg-mist"
           >
             Anuluj
