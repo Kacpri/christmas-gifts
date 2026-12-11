@@ -158,6 +158,7 @@ function MessageBubbleBase({
   showTime = true,
   showName = true,
   hasTail = true,
+  inGroup = false,
   pinned = false,
   editSignal = null,
   onBubbleClick,
@@ -179,6 +180,7 @@ function MessageBubbleBase({
   showTime?: boolean;
   showName?: boolean;
   hasTail?: boolean;
+  inGroup?: boolean;
   pinned?: boolean;
   editSignal?: { id: number; n: number } | null;
   onBubbleClick?: (id: number) => void;
@@ -258,6 +260,33 @@ function MessageBubbleBase({
   const canMenu = isOwn && !message.deleted && !editing;
   const canTouch = !message.deleted && !editing;
 
+  const isFirst = message.replyTo != null || !inGroup;
+  const isLast = !hasTail;
+  const groupPos: "alone" | "first" | "last" | "middle" =
+    isFirst && isLast
+      ? "alone"
+      : isFirst
+        ? "first"
+        : isLast
+          ? "last"
+          : "middle";
+
+  const bubbleRounded = isOwn
+    ? groupPos === "alone"
+      ? "rounded-[16px]"
+      : groupPos === "first"
+        ? "rounded-[16px_16px_4px_16px]"
+        : groupPos === "last"
+          ? "rounded-[16px_4px_6px_16px]"
+          : "rounded-[16px_4px_4px_16px]"
+    : groupPos === "alone"
+      ? "rounded-[16px]"
+      : groupPos === "first"
+        ? "rounded-[16px_16px_16px_4px]"
+        : groupPos === "last"
+          ? "rounded-[4px_16px_16px_6px]"
+          : "rounded-[4px_16px_16px_4px]";
+
   const PICKER_W = 244;
   const PICKER_H = 42;
   const PANEL_H = 74;
@@ -325,12 +354,8 @@ function MessageBubbleBase({
         ref={bubbleRef}
         className={`group relative w-full select-none px-3 pt-1.5 pb-1.5 ${
           isOwn
-            ? `bg-accent text-white ${
-                hasTail ? "rounded-[16px_16px_6px_16px]" : "rounded-[16px]"
-              }`
-            : `border border-[var(--chat-bubble-border)] bg-surface ${
-                hasTail ? "rounded-[16px_16px_16px_6px]" : "rounded-[16px]"
-              }`
+            ? `bg-accent text-white ${bubbleRounded}`
+            : `border border-[var(--chat-bubble-border)] bg-surface ${bubbleRounded}`
         }`}
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
@@ -824,7 +849,7 @@ export function SwipeToReply({
       <div
         data-msg-id={id}
         className={`${className ?? ""} ${
-          highlighted ? "bg-sage-100 dark:bg-sage-150" : ""
+          highlighted ? "-mx-3 bg-sage-100 px-3 dark:bg-sage-150" : ""
         }`}
       >
         {children}
@@ -900,7 +925,7 @@ export function SwipeToReply({
       </span>
       <div
         className={`${className ?? ""} ${
-          highlighted ? "bg-sage-100 dark:bg-sage-150" : ""
+          highlighted ? "-mx-3 bg-sage-100 px-3 dark:bg-sage-150" : ""
         }`}
         style={{
           transform: dragDx !== 0 ? `translateX(${dragDx}px)` : undefined,

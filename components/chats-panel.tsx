@@ -4462,6 +4462,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
                           showTime={!nextInGroup}
                           showName={!inGroup}
                           hasTail={!nextInGroup}
+                          inGroup={inGroup}
                           pinned={pinnedMsgId === m.id}
                           editSignal={editSignal}
                           onBubbleClick={handleBubbleClick}

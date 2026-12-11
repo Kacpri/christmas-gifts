@@ -38,6 +38,7 @@ import { usePhotoAttachment } from "@/lib/use-photo-attachment";
 import { useMediaQuery } from "@/lib/use-media-query";
 
 const empty: ActionResult = { ok: false };
+const GROUP_GAP_MS = 60_000;
 
 export function GroupChatSection({
   me,
@@ -451,8 +452,21 @@ export function GroupChatSection({
           )}
           {visible.map((m, i) => {
             const prev = visible[i - 1];
+            const next = visible[i + 1];
             const sameDay =
               prev != null && dayKey(prev.createdAt) === dayKey(m.createdAt);
+            const inGroup =
+              prev != null &&
+              sameDay &&
+              prev.senderId === m.senderId &&
+              Date.parse(m.createdAt) - Date.parse(prev.createdAt) <=
+                GROUP_GAP_MS;
+            const nextInGroup =
+              next != null &&
+              dayKey(next.createdAt) === dayKey(m.createdAt) &&
+              next.senderId === m.senderId &&
+              Date.parse(next.createdAt) - Date.parse(m.createdAt) <=
+                GROUP_GAP_MS;
             return (
               <Fragment key={m.id}>
                 {(!prev || !sameDay) && (
@@ -469,7 +483,7 @@ export function GroupChatSection({
                   } ${
                     prev && sameDay
                       ? prev.senderId === m.senderId
-                        ? "mt-2"
+                        ? "mt-0.5"
                         : "mt-3"
                       : ""
                   }`}
@@ -478,6 +492,10 @@ export function GroupChatSection({
                     message={m}
                     isOwn={m.senderId === me}
                     meId={me}
+                    showTime={!nextInGroup}
+                    showName={!inGroup}
+                    hasTail={!nextInGroup}
+                    inGroup={inGroup}
                     onToggleReaction={handleToggleReaction}
                     onReply={handleReply}
                     onQuoteClick={handleQuoteClick}
