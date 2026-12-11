@@ -4203,7 +4203,18 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
         )}
 
         {(!useMobileLayout || selectedItem) && (
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 pb-3">
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col gap-3 pb-3">
+          {!useMobileLayout && listCollapsed && (
+            <button
+              type="button"
+              onClick={() => setListCollapsed(false)}
+              aria-label="Pokaż listę czatów"
+              title="Pokaż listę czatów"
+              className="absolute -left-3 top-1/2 z-10 flex h-11 w-6 -translate-y-1/2 items-center justify-center rounded-l-lg border border-r-0 border-input-line bg-surface text-muted shadow-sm transition-colors hover:bg-mist hover:text-ink"
+            >
+              <ChevronRightIcon />
+            </button>
+          )}
           {selectedItem ? (
             <>
               <div className="flex items-center gap-2.5 px-1 py-1.5">
