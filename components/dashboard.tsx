@@ -1305,6 +1305,19 @@ function readyHeader(
   };
 }
 
+function DashboardSkeleton() {
+  return (
+    <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 px-5 pb-16 pt-4 md:pt-7">
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+        <div className="h-64 animate-pulse rounded-[18px] bg-sage-150/60" />
+        <div className="h-80 animate-pulse rounded-[18px] bg-sage-150/60" />
+        <div className="h-72 animate-pulse rounded-[18px] bg-sage-150/60" />
+        <div className="h-96 animate-pulse rounded-[18px] bg-sage-150/60" />
+      </div>
+    </div>
+  );
+}
+
 export function Dashboard({
   userName,
   profile,
@@ -2378,7 +2391,7 @@ export function Dashboard({
                   type="button"
                   onClick={() => setChatOpen(false)}
                   aria-label="Zamknij czaty"
-                  className="flex h-11 w-11 items-center justify-center rounded-lg bg-mist text-muted transition duration-200 hover:rotate-90 hover:bg-icon-hover hover:text-ink"
+                  className="flex h-11 w-11 items-center justify-center rounded-lg text-muted transition duration-200 hover:rotate-90 hover:scale-110 hover:text-ink"
                 >
                     <svg
                       width="20"
@@ -2420,7 +2433,7 @@ export function Dashboard({
           </div>
       </>
 
-      {hydrated && (
+      {hydrated ? (
           <div
             ref={containerRef}
             className={`${absLayout ? "relative" : "flex flex-col gap-5"} -mt-3 md:mt-0`}
@@ -2460,6 +2473,8 @@ export function Dashboard({
               })}
             </SortableContext>
           </div>
+      ) : (
+        <DashboardSkeleton />
       )}
         <DragOverlay>
             {activeChip ? (
