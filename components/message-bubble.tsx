@@ -260,32 +260,20 @@ function MessageBubbleBase({
   const canMenu = isOwn && !message.deleted && !editing;
   const canTouch = !message.deleted && !editing;
 
+  const hasReactions = message.reactions.length > 0;
   const isFirst = message.replyTo != null || !inGroup;
-  const isLast = !hasTail;
-  const groupPos: "alone" | "first" | "last" | "middle" =
-    isFirst && isLast
-      ? "alone"
-      : isFirst
-        ? "first"
-        : isLast
-          ? "last"
-          : "middle";
+  const isLast = hasTail;
+  const isAlone = isFirst && isLast && !hasReactions;
 
-  const bubbleRounded = isOwn
-    ? groupPos === "alone"
-      ? "rounded-[16px]"
-      : groupPos === "first"
-        ? "rounded-[16px_16px_4px_16px]"
-        : groupPos === "last"
-          ? "rounded-[16px_4px_6px_16px]"
-          : "rounded-[16px_4px_4px_16px]"
-    : groupPos === "alone"
-      ? "rounded-[16px]"
-      : groupPos === "first"
-        ? "rounded-[16px_16px_16px_4px]"
-        : groupPos === "last"
-          ? "rounded-[4px_16px_16px_6px]"
-          : "rounded-[4px_16px_16px_4px]";
+  const topOuter = isFirst ? "16px" : "2px";
+  const bottomOuter = isAlone
+    ? "16px"
+    : hasReactions || isLast
+      ? "6px"
+      : "2px";
+  const bubbleRadius = isOwn
+    ? `16px ${topOuter} ${bottomOuter} 16px`
+    : `${topOuter} 16px 16px ${bottomOuter}`;
 
   const PICKER_W = 244;
   const PICKER_H = 42;
@@ -352,10 +340,11 @@ function MessageBubbleBase({
         )}
       <div
         ref={bubbleRef}
+        style={{ borderRadius: bubbleRadius }}
         className={`group relative w-full select-none px-3 pt-1.5 pb-1.5 ${
           isOwn
-            ? `bg-accent text-white ${bubbleRounded}`
-            : `border border-[var(--chat-bubble-border)] bg-surface ${bubbleRounded}`
+            ? "bg-accent text-white"
+            : "border border-[var(--chat-bubble-border)] bg-surface"
         }`}
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
