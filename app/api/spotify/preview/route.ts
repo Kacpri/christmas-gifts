@@ -8,12 +8,12 @@ import { getTrack } from "@/lib/spotify";
 async function fetchPreviewAudio(url: string): Promise<Response | null> {
   try {
     const res = await fetch(url, { cache: "no-store" });
-    if (!res.ok) return null;
-    const buf = await res.arrayBuffer();
-    return new Response(buf, {
+    if (!res.ok || !res.body) return null;
+    const contentType = res.headers.get("content-type") ?? "audio/x-m4p";
+    return new Response(res.body, {
       headers: {
-        "Content-Type": res.headers.get("content-type") ?? "audio/x-m4p",
-        "Cache-Control": "no-store",
+        "Content-Type": contentType,
+        "Cache-Control": "public, max-age=604800, immutable",
       },
     });
   } catch {
@@ -21,7 +21,7 @@ async function fetchPreviewAudio(url: string): Promise<Response | null> {
   }
 }
 
-export async function POST(request: NextRequest) {
+export async function GET(request: NextRequest) {
   const supabase = await createClient();
   const {
     data: { user },
@@ -29,24 +29,18 @@ export async function POST(request: NextRequest) {
   if (!user) {
     return NextResponse.json({ error: "Nie zalogowano." }, { status: 401 });
   }
+  const params = request.nextUrl.searchParams;
+  const trackId = (params.get("trackId") ?? "").trim();
+  const name = (params.get("name") ?? "").trim();
+  const artists = (params.get("artists") ?? "").trim();
+  if (!trackId || !name || !artists) {
+    return NextResponse.json({ error: "Nieprawidłowy utwór." }, { status: 400 });
+  }
   if (isRateLimited(`spotify-preview:${user.id}`, 30, 60_000)) {
     return NextResponse.json(
       { error: "Zbyt wiele podglądów. Poczekaj chwilę." },
       { status: 429 }
     );
-  }
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "Nieprawidłowe żądanie." }, { status: 400 });
-  }
-  const b = body as { trackId?: unknown; name?: unknown; artists?: unknown };
-  const trackId = typeof b.trackId === "string" ? b.trackId.trim() : "";
-  const name = typeof b.name === "string" ? b.name.trim() : "";
-  const artists = typeof b.artists === "string" ? b.artists.trim() : "";
-  if (!trackId || !name || !artists) {
-    return NextResponse.json({ error: "Nieprawidłowy utwór." }, { status: 400 });
   }
   try {
     const track = await getTrack(trackId);

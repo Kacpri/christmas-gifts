@@ -171,15 +171,9 @@ export function PlaylistPanel({ playlist }: { playlist: PlaylistPanelData }) {
     const seq = ++previewSeq.current;
     setPreviewLoadingId(track.id);
     try {
-      const res = await fetch("/api/spotify/preview", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          trackId: track.id,
-          name: track.name,
-          artists: track.artists,
-        }),
-      });
+      const res = await fetch(
+        `/api/spotify/preview?trackId=${encodeURIComponent(track.id)}&name=${encodeURIComponent(track.name)}&artists=${encodeURIComponent(track.artists)}`
+      );
       if (!res.ok) {
         const err = (await res.json().catch(() => null)) as {
           error?: string;
