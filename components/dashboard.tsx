@@ -43,24 +43,20 @@ import {
   BottomSheet,
   useVisualViewportPadding,
 } from "@/components/bottom-sheet";
-import {
-  ChatsPanel,
-  type AnonDmThread,
-  type ChatsPanelHandle,
-  type ChildChatThread,
-  type ChildPickerItem,
-  type DmParticipant,
-  type DmThread,
-  type GroupChatThread,
-  type Thread,
-  type ZrutkaChatThread,
+import type {
+  AnonDmThread,
+  ChatsPanelHandle,
+  ChildChatThread,
+  ChildPickerItem,
+  DmParticipant,
+  DmThread,
+  GroupChatThread,
+  Thread,
+  ZrutkaChatThread,
 } from "@/components/chats-panel";
-import { ChildrenPanel, type ChildrenData } from "@/components/children-panel";
+import type { ChildrenData } from "@/components/children-panel";
 import { Countdown } from "@/components/countdown";
 import { ErrorReportForm } from "@/components/error-report-form";
-import {
-  GroupChatSection,
-} from "@/components/group-chat-section";
 import type { ChatMessage } from "@/components/message-bubble";
 import { LogoutButton } from "@/components/logout-button";
 import { Menu, MenuItem } from "@/components/menu";
@@ -69,8 +65,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { NameForm } from "@/components/name-form";
 import { NotificationToggle } from "@/components/notification-toggle";
 import { DishForm, type Dish } from "@/components/dish-form";
-import { OrganizerPanel } from "@/components/organizer-panel";
-import { PlaylistPanel, type PlaylistPanelData } from "@/components/playlist-panel";
+import type { PlaylistPanelData } from "@/components/playlist-panel";
 import { ReadySection } from "@/components/ready-section";
 import { WishForm, type Wish } from "@/components/wish-form";
 import {
@@ -80,6 +75,26 @@ import {
 import { declineName, possessive } from "@/lib/declension";
 import { formatPrice, participationVerb, plural } from "@/lib/format";
 import { useMediaQuery } from "@/lib/use-media-query";
+import dynamic from "next/dynamic";
+
+// ciężkie panele ładowane leniwie (next/dynamic, SSR) — mniejszy initial JS,
+// równoległe ładowanie chunków
+const ChatsPanel = dynamic(
+  () => import("@/components/chats-panel").then((m) => m.ChatsPanel)
+);
+const ChildrenPanel = dynamic(
+  () => import("@/components/children-panel").then((m) => m.ChildrenPanel)
+);
+const GroupChatSection = dynamic(
+  () =>
+    import("@/components/group-chat-section").then((m) => m.GroupChatSection)
+);
+const OrganizerPanel = dynamic(
+  () => import("@/components/organizer-panel").then((m) => m.OrganizerPanel)
+);
+const PlaylistPanel = dynamic(
+  () => import("@/components/playlist-panel").then((m) => m.PlaylistPanel)
+);
 
 // panele memoizowane: re-render Dashboardu (scroll, drag, wysokości)
 // nie przebudowuje treści paneli, gdy ich propsy się nie zmieniły
