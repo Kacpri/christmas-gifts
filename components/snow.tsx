@@ -5,7 +5,7 @@ function rand(i: number, salt: number) {
   return x - Math.floor(x);
 }
 
-const FLAKES = Array.from({ length: 70 }, (_, i) => ({
+const FLAKES = Array.from({ length: 45 }, (_, i) => ({
   left: rand(i, 1) * 100,
   size: 2 + rand(i, 2) * 3,
   duration: 9 + rand(i, 3) * 12,
