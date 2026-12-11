@@ -496,6 +496,7 @@ export function GroupChatSection({
                     showName={!inGroup}
                     hasTail={!nextInGroup}
                     inGroup={inGroup}
+                    isLastMessage={i === visible.length - 1}
                     onToggleReaction={handleToggleReaction}
                     onReply={handleReply}
                     onQuoteClick={handleQuoteClick}

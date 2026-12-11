@@ -159,6 +159,7 @@ function MessageBubbleBase({
   showName = true,
   hasTail = true,
   inGroup = false,
+  isLastMessage = false,
   pinned = false,
   editSignal = null,
   onBubbleClick,
@@ -181,6 +182,7 @@ function MessageBubbleBase({
   showName?: boolean;
   hasTail?: boolean;
   inGroup?: boolean;
+  isLastMessage?: boolean;
   pinned?: boolean;
   editSignal?: { id: number; n: number } | null;
   onBubbleClick?: (id: number) => void;
@@ -508,17 +510,44 @@ function MessageBubbleBase({
               <p className="whitespace-pre-wrap break-words text-[15px] leading-5">
                 {renderMessageText(message.text)}
                 {showTime && (
-                  <TimeTicks
-                    isOwn={isOwn}
-                    status={status}
-                    createdAt={message.createdAt}
-                    editedAt={message.editedAt}
-                    variant="inline"
-                  />
+                  <span className="inline-flex items-center gap-0.5">
+                    <TimeTicks
+                      isOwn={isOwn}
+                      status={status}
+                      createdAt={message.createdAt}
+                      editedAt={message.editedAt}
+                      variant="inline"
+                    />
+                    {isLastMessage && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openPickerAt(
+                            e.currentTarget.getBoundingClientRect(),
+                            "above"
+                          );
+                        }}
+                        aria-label="Dodaj reakcję"
+                        title="Dodaj reakcję"
+                        className={`-my-1 flex h-5 w-5 items-center justify-center rounded transition-opacity ${
+                          isOwn
+                            ? "text-white/60 hover:text-white"
+                            : "text-faint hover:text-ink"
+                        } ${
+                          isDesktop
+                            ? "opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                            : "opacity-100"
+                        }`}
+                      >
+                        <SmileyIcon />
+                      </button>
+                    )}
+                  </span>
                 )}
               </p>
             ) : showTime ? (
-              <p className="mt-1 flex items-center justify-end">
+              <p className="mt-1 flex items-center justify-end gap-0.5">
                 <TimeTicks
                   isOwn={isOwn}
                   status={status}
@@ -526,6 +555,31 @@ function MessageBubbleBase({
                   editedAt={message.editedAt}
                   variant="below"
                 />
+                {isLastMessage && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openPickerAt(
+                        e.currentTarget.getBoundingClientRect(),
+                        "above"
+                      );
+                    }}
+                    aria-label="Dodaj reakcję"
+                    title="Dodaj reakcję"
+                    className={`-my-1 flex h-5 w-5 items-center justify-center rounded transition-opacity ${
+                      isOwn
+                        ? "text-white/60 hover:text-white"
+                        : "text-faint hover:text-ink"
+                    } ${
+                      isDesktop
+                        ? "opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                        : "opacity-100"
+                    }`}
+                  >
+                    <SmileyIcon />
+                  </button>
+                )}
               </p>
             ) : null}
             {isDesktop && (hovered || pinned) && (

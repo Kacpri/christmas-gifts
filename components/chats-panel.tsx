@@ -252,7 +252,7 @@ function tagBgClass(tag: Tag) {
   if (tag === "z listy") return "bg-sage-200";
   if (tag === "tematyczny") return "bg-honey-200";
   if (tag === "anonimowy") return "bg-violet-200";
-  if (tag === "zrzutka") return "bg-cyan-100";
+  if (tag === "zrzutka") return "bg-blue-100";
   if (tag === "grupa") return "bg-sage-100";
   return "bg-rose-200";
 }
@@ -261,7 +261,7 @@ function tagTextClass(tag: Tag) {
   if (tag === "z listy") return "text-list-ink";
   if (tag === "tematyczny") return "text-honey-800";
   if (tag === "anonimowy") return "text-violet-800";
-  if (tag === "zrzutka") return "text-cyan-700";
+  if (tag === "zrzutka") return "text-blue-700";
   if (tag === "grupa") return "text-sage-800";
   return "text-rose-800";
 }
@@ -504,7 +504,7 @@ function ZrutkaAvatar({ size = 48 }: { size?: number }) {
   return (
     <span
       aria-hidden
-      className="grid shrink-0 place-items-center rounded-full bg-cyan-100 text-cyan-700"
+      className="grid shrink-0 place-items-center rounded-full bg-blue-100 text-blue-700"
       style={{ width: size, height: size }}
     >
       <svg
@@ -3987,12 +3987,27 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
         {(useMobileLayout || !listCollapsed) &&
           (!useMobileLayout || !selectedItem) && (
         <div
-          className={`flex flex-col gap-3 ${
+          className={`relative flex flex-col gap-3 ${
             useMobileLayout
               ? "min-h-0 flex-1"
               : "min-h-0 w-[300px] shrink-0 pb-3"
           }`}
         >
+          {!useMobileLayout && (
+            <button
+              type="button"
+              onClick={() => setListCollapsed((c) => !c)}
+              aria-label={
+                listCollapsed ? "Pokaż listę czatów" : "Zwiń listę czatów"
+              }
+              title={
+                listCollapsed ? "Pokaż listę czatów" : "Zwiń listę czatów"
+              }
+              className="absolute -right-3 top-1/2 z-10 flex h-11 w-6 -translate-y-1/2 items-center justify-center rounded-r-lg border border-l-0 border-input-line bg-surface text-muted shadow-sm transition-colors hover:bg-mist hover:text-ink"
+            >
+              {listCollapsed ? <ChevronRightIcon /> : <ChevronLeftIcon />}
+            </button>
+          )}
           <div className="relative">
             <div
               ref={chipsRef}
@@ -4199,21 +4214,6 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
                   >
                     <ArrowLeftIcon />
                     Wróć
-                  </button>
-                )}
-                {!useMobileLayout && (
-                  <button
-                    type="button"
-                    onClick={() => setListCollapsed((c) => !c)}
-                    aria-label={
-                      listCollapsed ? "Pokaż listę czatów" : "Zwiń listę czatów"
-                    }
-                    title={
-                      listCollapsed ? "Pokaż listę czatów" : "Zwiń listę czatów"
-                    }
-                    className="-ml-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-mist"
-                  >
-                    {listCollapsed ? <ChevronRightIcon /> : <ChevronLeftIcon />}
                   </button>
                 )}
                 {selectedItem.kind === "dm" ? (
@@ -4463,6 +4463,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
                           showName={!inGroup}
                           hasTail={!nextInGroup}
                           inGroup={inGroup}
+                          isLastMessage={i === visibleMsgs.length - 1}
                           pinned={pinnedMsgId === m.id}
                           editSignal={editSignal}
                           onBubbleClick={handleBubbleClick}
@@ -4721,17 +4722,6 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
             </>
           ) : (
             <div className="relative my-4 grid min-h-0 flex-1 place-items-center rounded-[14px] bg-mist md:my-0">
-              {!useMobileLayout && (
-                <button
-                  type="button"
-                  onClick={() => setListCollapsed(false)}
-                  aria-label="Pokaż listę czatów"
-                  title="Pokaż listę czatów"
-                  className="absolute left-2 top-2 flex h-11 w-11 items-center justify-center rounded-lg text-muted hover:bg-mist"
-                >
-                  <ChevronRightIcon />
-                </button>
-              )}
               <div className="flex flex-col items-center gap-3 text-center">
                 <span className="grid h-14 w-14 place-items-center rounded-full bg-sage-150 text-accent">
                   <ChatBubbleIcon />
