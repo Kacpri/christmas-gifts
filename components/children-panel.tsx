@@ -1252,7 +1252,7 @@ function WishThumb({ wish }: { wish: ChildWish }) {
         aria-label={`Zobacz zdjęcie: ${wish.text}`}
         className="h-full w-full cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
       >
-        <img src={wish.imageUrl ?? ""} alt="" className="h-full w-full object-cover" />
+        <img src={wish.imageUrl ?? ""} alt="" loading="lazy" className="h-full w-full object-cover" />
       </button>
       {open && wish.imageUrl && (
         <Lightbox src={wish.imageUrl} onClose={() => setOpen(false)} />
@@ -2498,6 +2498,7 @@ function EditChildWishForm({
               <img
                 src={wish.imageUrl}
                 alt=""
+                loading="lazy"
                 className="h-[52px] w-[52px] rounded-lg object-cover"
               />
             )

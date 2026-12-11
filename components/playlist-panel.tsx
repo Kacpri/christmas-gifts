@@ -703,6 +703,7 @@ export function PlaylistPanel({ playlist }: { playlist: PlaylistPanelData }) {
                                   src={t.image}
                                   alt=""
                                   aria-hidden
+                                  loading="lazy"
                                   width={36}
                                   height={36}
                                   className="shrink-0 rounded-md object-cover"
@@ -801,6 +802,7 @@ export function PlaylistPanel({ playlist }: { playlist: PlaylistPanelData }) {
                       src={track.coverUrl}
                       alt=""
                       aria-hidden
+                      loading="lazy"
                       width={32}
                       height={32}
                       className="shrink-0 rounded-md object-cover"
@@ -864,6 +866,7 @@ export function PlaylistPanel({ playlist }: { playlist: PlaylistPanelData }) {
                       src={pendingAdd.image}
                       alt=""
                       aria-hidden
+                      loading="lazy"
                       width={32}
                       height={32}
                       className="shrink-0 rounded-md object-cover"

@@ -985,6 +985,7 @@ export function OrganizerPanel({
                     <img
                       src={r.screenshot_url}
                       alt="Zrzut ekranu do zgłoszenia"
+                      loading="lazy"
                       className="max-h-40 w-auto rounded-lg border border-input-line"
                     />
                   </a>
