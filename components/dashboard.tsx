@@ -2378,7 +2378,7 @@ export function Dashboard({
                   type="button"
                   onClick={() => setChatOpen(false)}
                   aria-label="Zamknij czaty"
-                  className="flex h-10 w-10 items-center justify-center rounded-lg text-muted transition duration-200 hover:rotate-90 hover:bg-mist hover:text-ink"
+                  className="flex h-11 w-11 items-center justify-center rounded-lg bg-mist text-muted transition duration-200 hover:rotate-90 hover:bg-icon-hover hover:text-ink"
                 >
                     <svg
                       width="20"

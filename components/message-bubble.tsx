@@ -715,7 +715,7 @@ function MessageBubbleBase({
               }}
             />
             <div
-              className="fixed z-[70] flex gap-0.5 rounded-full border border-line bg-surface p-1 shadow-lg"
+              className="picker-in fixed z-[70] flex gap-0.5 rounded-full border border-line bg-surface p-1 shadow-lg"
               style={{ left: picker.left, top: picker.top }}
             >
               {REACTION_EMOJIS.map((e) => (
@@ -747,7 +747,7 @@ function MessageBubbleBase({
             </div>
             {pickerExpanded && (
               <div
-                className="fixed z-[70] grid w-[244px] grid-cols-6 place-items-center gap-0.5 rounded-full border border-line bg-surface p-1 shadow-lg"
+                className="picker-in fixed z-[70] grid w-[244px] grid-cols-6 place-items-center gap-0.5 rounded-full border border-line bg-surface p-1 shadow-lg"
                 style={{
                   left: picker.left,
                   top:

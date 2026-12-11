@@ -310,6 +310,21 @@ a:focus-visible {
   animation: badge-pop 200ms ease-out;
 }
 
+@keyframes picker-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.picker-in {
+  animation: picker-in 160ms ease-out backwards;
+}
+
 @keyframes grip-nudge {
   0% {
     transform: translateX(0);
@@ -347,6 +362,10 @@ a:focus-visible {
   }
 
   .badge-pop {
+    animation: none;
+  }
+
+  .picker-in {
     animation: none;
   }
 
