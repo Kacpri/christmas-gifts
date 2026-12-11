@@ -1254,7 +1254,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
   useEffect(() => {
     const el = chipsRef.current;
     if (!el) return;
-    updateChipsFade();
+    const raf = requestAnimationFrame(() => updateChipsFade());
     const ro = new ResizeObserver(() => updateChipsFade());
     ro.observe(el);
     const onWheel = (e: WheelEvent) => {
@@ -1265,6 +1265,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => {
+      cancelAnimationFrame(raf);
       ro.disconnect();
       el.removeEventListener("wheel", onWheel);
     };
@@ -3986,26 +3987,16 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
       >
         {(useMobileLayout && !selectedItem) ||
           (!useMobileLayout && (!listCollapsed || true)) && (
-        <div
-          className={`relative flex flex-col gap-3 overflow-hidden transition-[width] duration-200 ease-in-out ${
-            useMobileLayout
-              ? "min-h-0 flex-1"
-              : listCollapsed
-                ? "min-h-0 w-0 shrink-0 pb-3"
-                : "min-h-0 w-[300px] shrink-0 pb-3"
-          }`}
-        >
-          {!useMobileLayout && !listCollapsed && (
-            <button
-              type="button"
-              onClick={() => setListCollapsed(true)}
-              aria-label="Zwiń listę czatów"
-              title="Zwiń listę czatów"
-              className="absolute -right-3.5 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-input-line bg-surface text-muted shadow-sm transition-colors hover:bg-mist hover:text-ink"
-            >
-              <ChevronLeftIcon />
-            </button>
-          )}
+        <div className="relative">
+          <div
+            className={`relative flex flex-col gap-3 overflow-hidden transition-[width] duration-200 ease-in-out ${
+              useMobileLayout
+                ? "min-h-0 flex-1"
+                : listCollapsed
+                  ? "min-h-0 w-0 shrink-0 pb-3"
+                  : "min-h-0 w-[300px] shrink-0 pb-3"
+            }`}
+          >
           <div className="relative">
             <div
               ref={chipsRef}
@@ -4195,6 +4186,18 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
               />
             )}
           </div>
+          </div>
+          {!useMobileLayout && !listCollapsed && (
+            <button
+              type="button"
+              onClick={() => setListCollapsed(true)}
+              aria-label="Zwiń listę czatów"
+              title="Zwiń listę czatów"
+              className="absolute -right-4 top-1/2 z-20 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-input-line bg-surface text-muted shadow-sm transition-colors hover:bg-mist hover:text-ink"
+            >
+              <ChevronLeftIcon />
+            </button>
+          )}
         </div>
         )}
 
