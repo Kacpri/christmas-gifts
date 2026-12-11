@@ -1254,7 +1254,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
   useEffect(() => {
     const el = chipsRef.current;
     if (!el) return;
-    const raf = requestAnimationFrame(() => updateChipsFade());
+    const timeout = setTimeout(() => updateChipsFade(), 0);
     const ro = new ResizeObserver(() => updateChipsFade());
     ro.observe(el);
     const onWheel = (e: WheelEvent) => {
@@ -1265,7 +1265,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => {
-      cancelAnimationFrame(raf);
+      clearTimeout(timeout);
       ro.disconnect();
       el.removeEventListener("wheel", onWheel);
     };
@@ -4209,7 +4209,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
               onClick={() => setListCollapsed(false)}
               aria-label="Pokaż listę czatów"
               title="Pokaż listę czatów"
-              className="absolute -left-3.5 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-input-line bg-surface text-muted shadow-sm transition-colors hover:bg-mist hover:text-ink"
+              className="absolute -left-4 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-input-line bg-surface text-muted shadow-sm transition-colors hover:bg-mist hover:text-ink"
             >
               <ChevronRightIcon />
             </button>
