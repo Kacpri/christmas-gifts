@@ -3987,14 +3987,22 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
       >
         {(useMobileLayout && !selectedItem) ||
           (!useMobileLayout && (!listCollapsed || true)) && (
-        <div className="relative">
+        <div
+          className={`relative ${
+            useMobileLayout
+              ? "min-h-0 flex-1"
+              : listCollapsed
+                ? "min-h-0 w-0 shrink-0 pb-3"
+                : "min-h-0 w-[300px] shrink-0 pb-3"
+          }`}
+        >
           <div
-            className={`relative flex flex-col gap-3 overflow-hidden transition-[width] duration-200 ease-in-out ${
+            className={`relative flex h-full flex-col gap-3 overflow-hidden transition-[width] duration-200 ease-in-out ${
               useMobileLayout
-                ? "min-h-0 flex-1"
+                ? "min-h-0"
                 : listCollapsed
-                  ? "min-h-0 w-0 shrink-0 pb-3"
-                  : "min-h-0 w-[300px] shrink-0 pb-3"
+                  ? "w-0"
+                  : "w-full"
             }`}
           >
           <div className="relative">
