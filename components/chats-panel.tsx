@@ -3985,8 +3985,8 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
           useMobileLayout ? "" : "flex-row"
         }`}
       >
-        {(useMobileLayout && !selectedItem) ||
-          (!useMobileLayout && (!listCollapsed || true)) && (
+        {((useMobileLayout && !selectedItem) ||
+          (!useMobileLayout && (!listCollapsed || true))) && (
         <div
           className={`relative flex min-h-0 flex-col transition-[width] duration-200 ease-in-out ${
             useMobileLayout
