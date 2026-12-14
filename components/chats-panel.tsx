@@ -926,6 +926,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
     () => new Set()
   );
   const [groupCreating, setGroupCreating] = useState(false);
+  const [groupError, setGroupError] = useState<string | null>(null);
   const [membersPanelOpen, setMembersPanelOpen] = useState(false);
   const [groupAddOpen, setGroupAddOpen] = useState(false);
   const [groupAddSelected, setGroupAddSelected] = useState<Set<string>>(
@@ -3347,6 +3348,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
     const name = groupName.trim();
     if (!name || groupSelected.size === 0 || groupCreating) return;
     setGroupCreating(true);
+    setGroupError(null);
     try {
       const supabase = createClient();
       const { data, error } = await supabase
@@ -3356,6 +3358,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
         .single();
       if (error || !data) {
         console.error("group_chats insert:", error?.message);
+        setGroupError(error?.message ?? "Nie udało się utworzyć grupy.");
         return;
       }
       const gid = data.id as number;
@@ -3368,6 +3371,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
         );
       if (membersError) {
         console.error("group_chat_members upsert:", membersError.message);
+        setGroupError(membersError.message);
         return;
       }
       setGroupNew((prev) => ({
@@ -3519,6 +3523,9 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
             ? "Tworzenie…"
             : `Utwórz grupę${groupSelected.size ? ` (${groupSelected.size})` : ""}`}
         </button>
+        {groupError && (
+          <p className="px-1 text-sm text-red-600 dark:text-red-400">{groupError}</p>
+        )}
       </div>
     );
   }
