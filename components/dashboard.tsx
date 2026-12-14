@@ -1630,6 +1630,40 @@ export function Dashboard({
 
   const chatKbPadding = useVisualViewportPadding(chatOpen);
 
+  const chatDebugRef = useRef<HTMLDivElement>(null);
+  const [chatDebug, setChatDebug] = useState<string[]>([]);
+  useLayoutEffect(() => {
+    if (!chatOpen) {
+      setChatDebug([]);
+      return;
+    }
+    const measure = () => {
+      const dialog = chatDebugRef.current;
+      if (!dialog) return;
+      const vv = window.visualViewport;
+      const lines: string[] = [
+        `dialog=${dialog.offsetHeight} kb=${chatKbPadding} innerH=${window.innerHeight} vvH=${vv ? Math.round(vv.height) : "?"} vvOffT=${vv ? Math.round(vv.offsetTop) : "?"}`,
+      ];
+      let n: Element | null = dialog.firstElementChild;
+      let depth = 1;
+      while (n && depth <= 7) {
+        lines.push(`d${depth}=${(n as HTMLElement).offsetHeight}`);
+        n = n.firstElementChild;
+        depth += 1;
+      }
+      setChatDebug(lines);
+    };
+    measure();
+    const t1 = window.setTimeout(measure, 250);
+    const t2 = window.setTimeout(measure, 800);
+    window.addEventListener("resize", measure);
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+      window.removeEventListener("resize", measure);
+    };
+  }, [chatOpen, chatKbPadding]);
+
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(KeyboardSensor, {
@@ -2363,6 +2397,7 @@ export function Dashboard({
               className={`absolute inset-0 bg-black/40 transition-opacity duration-200 ease-out motion-reduce:transition-none ${chatOpen ? "opacity-100" : "opacity-0"}`}
             />
             <div
+              ref={chatDebugRef}
               role="dialog"
               aria-modal="true"
               aria-label="Czaty"
@@ -2445,6 +2480,13 @@ export function Dashboard({
                 />
               </div>
             </div>
+            {chatOpen && (
+              <div className="fixed left-2 top-2 z-[70] max-w-[95vw] rounded-md bg-black/85 p-2 font-mono text-[11px] leading-snug text-lime-300 shadow-lg">
+                {chatDebug.map((line, i) => (
+                  <div key={i}>{line}</div>
+                ))}
+              </div>
+            )}
           </div>
       </>
 
