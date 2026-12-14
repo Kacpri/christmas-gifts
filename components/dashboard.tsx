@@ -2366,7 +2366,7 @@ export function Dashboard({
               role="dialog"
               aria-modal="true"
               aria-label="Czaty"
-              className={`relative flex w-full flex-col overflow-hidden rounded-t-2xl bg-surface shadow-[0_8px_24px_rgba(0,0,0,0.35)] transition-[opacity,transform,visibility] duration-200 ease-out motion-reduce:transition-none h-[calc(100dvh_-_var(--chat-kb,0px))] sm:h-[min(720px,86vh)] sm:w-[min(960px,92vw)] sm:rounded-2xl ${chatOpen ? "visible translate-y-0 scale-100 opacity-100" : "invisible translate-y-full opacity-0 sm:translate-y-2 sm:scale-[0.98]"}`}
+              className={`relative flex w-full flex-col overflow-hidden rounded-t-2xl bg-surface shadow-[0_8px_24px_rgba(0,0,0,0.35)] transition-[opacity,transform,visibility] duration-200 ease-out motion-reduce:transition-none chat-dialog-h sm:h-[min(720px,86vh)] sm:w-[min(960px,92vw)] sm:rounded-2xl ${chatOpen ? "visible translate-y-0 scale-100 opacity-100" : "invisible translate-y-full opacity-0 sm:translate-y-2 sm:scale-[0.98]"}`}
               style={
                 {
                   "--chat-kb": `${chatKbPadding}px`,

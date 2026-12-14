@@ -153,6 +153,13 @@ html[data-theme="dark"] ::-webkit-scrollbar-thumb {
   background: #46584c;
 }
 
+@layer components {
+  .chat-dialog-h {
+    height: 100vh;
+    height: calc(100dvh - var(--chat-kb, 0px));
+  }
+}
+
 .no-scrollbar {
   scrollbar-width: none;
   -ms-overflow-style: none;

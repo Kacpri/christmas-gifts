@@ -15,7 +15,8 @@ export function useVisualViewportPadding(active: boolean) {
     const vv = window.visualViewport;
     if (!vv) return;
     const update = () => {
-      const p = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+      const raw = window.innerHeight - vv.height - vv.offsetTop;
+      const p = Number.isFinite(raw) ? Math.max(0, raw) : 0;
       setPadding((prev) => (prev === p ? prev : p));
     };
     update();
