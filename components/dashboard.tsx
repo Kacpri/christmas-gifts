@@ -1644,12 +1644,21 @@ export function Dashboard({
       const lines: string[] = [
         `dialog=${dialog.offsetHeight} kb=${chatKbPadding} innerH=${window.innerHeight} vvH=${vv ? Math.round(vv.height) : "?"} vvOffT=${vv ? Math.round(vv.offsetTop) : "?"}`,
       ];
-      let n: Element | null = dialog.firstElementChild;
-      let depth = 1;
-      while (n && depth <= 7) {
-        lines.push(`d${depth}=${(n as HTMLElement).offsetHeight}`);
-        n = n.firstElementChild;
-        depth += 1;
+      const kids = Array.from(dialog.children) as HTMLElement[];
+      kids.forEach((k, i) => lines.push(`c${i}=${k.offsetHeight}`));
+      if (kids.length === 0) {
+        setChatDebug(lines);
+        return;
+      }
+      let cur = kids.length > 1 ? kids[kids.length - 1] : kids[0];
+      for (let depth = 2; depth <= 7; depth++) {
+        const ck = Array.from(cur.children) as HTMLElement[];
+        if (ck.length === 0) {
+          lines.push(`L${depth}=-`);
+          break;
+        }
+        lines.push(`L${depth}=${ck.map((k) => k.offsetHeight).join(",")}`);
+        cur = ck[ck.length - 1];
       }
       setChatDebug(lines);
     };
