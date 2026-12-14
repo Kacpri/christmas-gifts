@@ -1255,7 +1255,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
   useEffect(() => {
     const el = chipsRef.current;
     if (!el) return;
-    const timeout = setTimeout(() => updateChipsFade(), 0);
+    const raf = requestAnimationFrame(() => updateChipsFade());
     const ro = new ResizeObserver(() => updateChipsFade());
     ro.observe(el);
     const onWheel = (e: WheelEvent) => {
@@ -1266,7 +1266,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => {
-      clearTimeout(timeout);
+      cancelAnimationFrame(raf);
       ro.disconnect();
       el.removeEventListener("wheel", onWheel);
     };
@@ -4038,18 +4038,14 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
                 </button>
               ))}
             </div>
-            {chipsFade.left && (
-              <div
-                aria-hidden
-                className="pointer-events-none absolute inset-y-0 left-0 w-6 bg-gradient-to-r from-surface to-transparent"
-              />
-            )}
-            {chipsFade.right && (
-              <div
-                aria-hidden
-                className="pointer-events-none absolute inset-y-0 right-0 w-6 bg-gradient-to-l from-surface to-transparent"
-              />
-            )}
+            <div
+              aria-hidden
+              className={`pointer-events-none absolute inset-y-0 left-0 w-6 bg-gradient-to-r from-surface to-transparent transition-opacity duration-200 ${chipsFade.left ? "opacity-100" : "opacity-0"}`}
+            />
+            <div
+              aria-hidden
+              className={`pointer-events-none absolute inset-y-0 right-0 w-6 bg-gradient-to-l from-surface to-transparent transition-opacity duration-200 ${chipsFade.right ? "opacity-100" : "opacity-0"}`}
+            />
           </div>
           <div className="relative min-h-0 flex-1">
             <div
