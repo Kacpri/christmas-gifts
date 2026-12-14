@@ -627,6 +627,42 @@ function ArrowLeftIcon() {
   );
 }
 
+function ChevronLeftIcon() {
+  return (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M15 18l-6-6 6-6" />
+    </svg>
+  );
+}
+
+function ChevronRightIcon() {
+  return (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M9 18l6-6-6-6" />
+    </svg>
+  );
+}
+
 function UsersIcon() {
   return (
     <svg
@@ -674,7 +710,6 @@ function saveDraft(me: string, key: string, text: string) {
 export type ChatsPanelHandle = {
   openNewChat: () => void;
   goBack: () => boolean;
-  toggleListCollapsed: () => void;
   readonly level: number;
 };
 
@@ -693,7 +728,6 @@ type ChatsPanelProps = {
   openChildRequest?: { childId: number } | null;
   onOpenChildHandled?: () => void;
   onUnreadChange?: (total: number) => void;
-  onListCollapsedChange?: (collapsed: boolean) => void;
 };
 
 export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
@@ -713,7 +747,6 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
       openChildRequest,
       onOpenChildHandled,
       onUnreadChange,
-      onListCollapsedChange,
     },
     ref
   ) {
@@ -756,13 +789,9 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
         localStorage.removeItem("chats-list-collapsed");
       }
     } catch {
-      // localStorage niedostępne — ignoruj
+      // localStorage niedostępny — ignoruj
     }
   }, [listCollapsed, listCollapsedReady]);
-  useEffect(() => {
-    if (!listCollapsedReady) return;
-    onListCollapsedChange?.(listCollapsed);
-  }, [listCollapsed, listCollapsedReady, onListCollapsedChange]);
   const [lotteryMsgs, setLotteryMsgs] = useState<
     Record<string, ChatMessage[]>
   >(() => Object.fromEntries(threads.map((t) => [ltKey(t), t.messages])));
@@ -930,9 +959,6 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
         if (!selectedKey) return false;
         setSelectedKey(null);
         return true;
-      },
-      toggleListCollapsed: () => {
-        setListCollapsed((c) => !c);
       },
       get level() {
         return pickerOpen || selectedKey ? 1 : 0;
@@ -4183,11 +4209,33 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
             )}
           </div>
           </div>
+          {!useMobileLayout && !listCollapsed && (
+            <button
+              type="button"
+              onClick={() => setListCollapsed(true)}
+              aria-label="Zwiń listę czatów"
+              title="Zwiń listę czatów"
+              className="tab-enter absolute -right-3 top-4 z-10 flex h-11 w-6 items-center justify-center rounded-r-lg border border-l-0 border-input-line bg-surface text-muted shadow-sm transition-colors hover:bg-mist hover:text-ink"
+            >
+              <ChevronLeftIcon />
+            </button>
+          )}
         </div>
         )}
 
         {(!useMobileLayout || selectedItem) && (
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col gap-3 pb-3">
+          {!useMobileLayout && listCollapsed && (
+            <button
+              type="button"
+              onClick={() => setListCollapsed(false)}
+              aria-label="Pokaż listę czatów"
+              title="Pokaż listę czatów"
+              className="tab-enter absolute -left-3 top-4 z-10 flex h-11 w-6 items-center justify-center rounded-r-lg border border-l-0 border-input-line bg-surface text-muted shadow-sm transition-colors hover:bg-mist hover:text-ink"
+            >
+              <ChevronRightIcon />
+            </button>
+          )}
           {selectedItem ? (
             <>
               <div className="flex items-center gap-2.5 px-1 py-1.5">
