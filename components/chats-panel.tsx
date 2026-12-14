@@ -750,7 +750,24 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
     },
     ref
   ) {
-  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [selectedKey, setSelectedKey] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem("chats-selected-key");
+    } catch {
+      return null;
+    }
+  });
+  useEffect(() => {
+    try {
+      if (selectedKey) {
+        localStorage.setItem("chats-selected-key", selectedKey);
+      } else {
+        localStorage.removeItem("chats-selected-key");
+      }
+    } catch {
+      // localStorage niedostępny — ignoruj
+    }
+  }, [selectedKey]);
   const [listCollapsed, setListCollapsed] = useState(false);
   const [listCollapsedReady, setListCollapsedReady] = useState(false);
   useEffect(() => {
