@@ -324,6 +324,21 @@ function MessageBubbleBase({
     setPicker({ left, top, side });
   }
 
+  const lastMsgEmojiButton = isLastMessage ? (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        openPickerAt(e.currentTarget.getBoundingClientRect(), "above");
+      }}
+      aria-label="Dodaj reakcję"
+      title="Dodaj reakcję"
+      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-input-line bg-surface text-muted shadow-sm transition-colors hover:text-ink"
+    >
+      <SmileyIcon />
+    </button>
+  ) : null;
+
   return (
     <>
       <div
@@ -518,31 +533,6 @@ function MessageBubbleBase({
                       editedAt={message.editedAt}
                       variant="inline"
                     />
-                    {isLastMessage && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          openPickerAt(
-                            e.currentTarget.getBoundingClientRect(),
-                            "above"
-                          );
-                        }}
-                        aria-label="Dodaj reakcję"
-                        title="Dodaj reakcję"
-                        className={`-my-1 flex h-5 w-5 items-center justify-center rounded transition-opacity ${
-                          isOwn
-                            ? "text-white/60 hover:text-white"
-                            : "text-faint hover:text-ink"
-                        } ${
-                          isDesktop
-                            ? "opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-                            : "opacity-100"
-                        }`}
-                      >
-                        <SmileyIcon />
-                      </button>
-                    )}
                   </span>
                 )}
               </p>
@@ -555,31 +545,6 @@ function MessageBubbleBase({
                   editedAt={message.editedAt}
                   variant="below"
                 />
-                {isLastMessage && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      openPickerAt(
-                        e.currentTarget.getBoundingClientRect(),
-                        "above"
-                      );
-                    }}
-                    aria-label="Dodaj reakcję"
-                    title="Dodaj reakcję"
-                    className={`-my-1 flex h-5 w-5 items-center justify-center rounded transition-opacity ${
-                      isOwn
-                        ? "text-white/60 hover:text-white"
-                        : "text-faint hover:text-ink"
-                    } ${
-                      isDesktop
-                        ? "opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-                        : "opacity-100"
-                    }`}
-                  >
-                    <SmileyIcon />
-                  </button>
-                )}
               </p>
             ) : null}
             {isDesktop && (hovered || pinned) && (
@@ -670,12 +635,13 @@ function MessageBubbleBase({
           </>
         )}
       </div>
-      {!message.deleted && !editing && message.reactions.length > 0 && (
+      {!message.deleted && !editing && (hasReactions || isLastMessage) && (
         <div
           className={`reactions ${
             isOwn ? "reactions-own" : "reactions-received"
           }`}
         >
+          {!isOwn && lastMsgEmojiButton}
           {message.reactions.map((r) => (
             <button
               key={r.emoji}
@@ -696,6 +662,7 @@ function MessageBubbleBase({
               )}
             </button>
           ))}
+          {isOwn && lastMsgEmojiButton}
         </div>
       )}
       </div>
