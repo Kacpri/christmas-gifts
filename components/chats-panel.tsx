@@ -1269,7 +1269,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
       ro.disconnect();
       el.removeEventListener("wheel", onWheel);
     };
-  }, [updateChipsFade]);
+  }, [updateChipsFade, listCollapsed]);
 
   const chipsDragRef = useRef<{
     x: number;
