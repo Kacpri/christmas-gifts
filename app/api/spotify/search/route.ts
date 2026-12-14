@@ -51,7 +51,9 @@ export async function POST(request: NextRequest) {
     const message =
       e instanceof SpotifyError
         ? e.message
-        : "Wyszukiwanie teraz nie działa. Spróbuj później.";
+        : e instanceof Error && e.message
+          ? e.message
+          : "Wyszukiwanie teraz nie działa. Spróbuj później.";
     return NextResponse.json({ error: message }, { status: 502 });
   }
 }
