@@ -914,6 +914,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
   const isDesktop = useMediaQuery("(min-width: 768px)");
   const useMobileLayout = !isDesktop;
   const boxRef = useRef<HTMLDivElement>(null);
+  const [atBottom, setAtBottom] = useState(true);
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const [pinnedMsgId, setPinnedMsgId] = useState<number | null>(null);
   const [selectedMsgId, setSelectedMsgId] = useState<number | null>(null);
@@ -3065,6 +3066,14 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
     setPinnedMsgId(null);
     setSelectedMsgId(null);
     setEditSignal(null);
+    const el = boxRef.current;
+    if (el) {
+      const d = el.scrollHeight - el.scrollTop - el.clientHeight;
+      setAtBottom((prev) => {
+        const next = d <= 8;
+        return prev === next ? prev : next;
+      });
+    }
   }, [selectedKey]);
 
   useLayoutEffect(() => {
@@ -4209,7 +4218,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
               onClick={() => setListCollapsed(false)}
               aria-label="Pokaż listę czatów"
               title="Pokaż listę czatów"
-              className="absolute -left-3 top-1/2 z-10 flex h-11 w-6 -translate-y-1/2 items-center justify-center rounded-l-lg border border-r-0 border-input-line bg-surface text-muted shadow-sm transition-colors hover:bg-mist hover:text-ink"
+              className="absolute -left-3 top-1/2 z-10 flex h-11 w-6 -translate-y-1/2 items-center justify-center rounded-r-lg border border-l-0 border-input-line bg-surface text-muted shadow-sm transition-colors hover:bg-mist hover:text-ink"
             >
               <ChevronRightIcon />
             </button>
@@ -4415,8 +4424,18 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
                       setSelectedMsgId(null);
                     }
                   }}
-                  onScroll={() => setSelectedMsgId(null)}
-                  className="chat-scroll chat-fade flex h-full min-h-0 flex-col overflow-y-auto overscroll-contain rounded-[14px] bg-[#eef5f0] px-3 py-4 dark:bg-sage-100"
+                  onScroll={() => {
+                    setSelectedMsgId(null);
+                    const el = boxRef.current;
+                    if (el) {
+                      const d = el.scrollHeight - el.scrollTop - el.clientHeight;
+                      setAtBottom((prev) => {
+                        const next = d <= 8;
+                        return prev === next ? prev : next;
+                      });
+                    }
+                  }}
+                  className={`chat-scroll ${atBottom ? "" : "chat-fade"} flex h-full min-h-0 flex-col overflow-y-auto overscroll-contain rounded-[14px] bg-[#eef5f0] px-3 py-4 dark:bg-sage-100`}
                 >
                 <div className="mt-auto flex flex-col">
                   {hasOlder && (
