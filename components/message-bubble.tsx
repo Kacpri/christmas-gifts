@@ -525,7 +525,11 @@ function MessageBubbleBase({
               <p className="whitespace-pre-wrap break-words text-[15px] leading-5">
                 {renderMessageText(message.text)}
                 {showTime && (
-                  <span className="inline-flex items-center gap-0.5">
+                  <span
+                    className={`inline-flex items-center gap-0.5 ${
+                      hasReactions ? "float-right" : ""
+                    }`}
+                  >
                     <TimeTicks
                       isOwn={isOwn}
                       status={status}
