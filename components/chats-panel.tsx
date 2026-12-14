@@ -710,6 +710,7 @@ function saveDraft(me: string, key: string, text: string) {
 export type ChatsPanelHandle = {
   openNewChat: () => void;
   goBack: () => boolean;
+  toggleListCollapsed: () => void;
   readonly level: number;
 };
 
@@ -728,6 +729,7 @@ type ChatsPanelProps = {
   openChildRequest?: { childId: number } | null;
   onOpenChildHandled?: () => void;
   onUnreadChange?: (total: number) => void;
+  onListCollapsedChange?: (collapsed: boolean) => void;
 };
 
 export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
@@ -747,6 +749,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
       openChildRequest,
       onOpenChildHandled,
       onUnreadChange,
+      onListCollapsedChange,
     },
     ref
   ) {
@@ -792,6 +795,10 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
       // localStorage niedostępny — ignoruj
     }
   }, [listCollapsed, listCollapsedReady]);
+  useEffect(() => {
+    if (!listCollapsedReady) return;
+    onListCollapsedChange?.(listCollapsed);
+  }, [listCollapsed, listCollapsedReady, onListCollapsedChange]);
   const [lotteryMsgs, setLotteryMsgs] = useState<
     Record<string, ChatMessage[]>
   >(() => Object.fromEntries(threads.map((t) => [ltKey(t), t.messages])));
@@ -959,6 +966,9 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
         if (!selectedKey) return false;
         setSelectedKey(null);
         return true;
+      },
+      toggleListCollapsed: () => {
+        setListCollapsed((c) => !c);
       },
       get level() {
         return pickerOpen || selectedKey ? 1 : 0;
