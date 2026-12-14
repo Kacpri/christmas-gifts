@@ -4193,7 +4193,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
               onClick={() => setListCollapsed(true)}
               aria-label="Zwiń listę czatów"
               title="Zwiń listę czatów"
-              className="absolute -right-4 top-1/2 z-20 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-input-line bg-surface text-muted shadow-sm transition-colors hover:bg-mist hover:text-ink"
+              className="absolute -right-3 top-1/2 z-10 flex h-11 w-6 -translate-y-1/2 items-center justify-center rounded-r-lg border border-l-0 border-input-line bg-surface text-muted shadow-sm transition-colors hover:bg-mist hover:text-ink"
             >
               <ChevronLeftIcon />
             </button>
@@ -4209,7 +4209,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
               onClick={() => setListCollapsed(false)}
               aria-label="Pokaż listę czatów"
               title="Pokaż listę czatów"
-              className="absolute -left-4 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-input-line bg-surface text-muted shadow-sm transition-colors hover:bg-mist hover:text-ink"
+              className="absolute -left-3 top-1/2 z-10 flex h-11 w-6 -translate-y-1/2 items-center justify-center rounded-l-lg border border-r-0 border-input-line bg-surface text-muted shadow-sm transition-colors hover:bg-mist hover:text-ink"
             >
               <ChevronRightIcon />
             </button>
