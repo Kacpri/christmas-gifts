@@ -370,21 +370,6 @@ a:focus-visible {
   animation: heart-pop 300ms ease-out;
 }
 
-@keyframes tab-in {
-  from {
-    opacity: 0;
-    transform: translateX(-4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-.tab-enter {
-  animation: tab-in 200ms ease-out backwards;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .panel-enter {
     animation: none;
@@ -399,10 +384,6 @@ a:focus-visible {
   }
 
   .heart-pop {
-    animation: none;
-  }
-
-  .tab-enter {
     animation: none;
   }
 }
