@@ -1239,8 +1239,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
   }, []);
 
   useEffect(() => {
-    const raf = requestAnimationFrame(() => updateListFade());
-    return () => cancelAnimationFrame(raf);
+    updateListFade();
   }, [listItems, updateListFade]);
 
   const updateChipsFade = useCallback(() => {
@@ -4185,10 +4184,12 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
               </button>
             ))}
             </div>
-            <div
-              aria-hidden
-              className={`pointer-events-none absolute inset-x-0 bottom-0 h-6 bg-gradient-to-t from-surface to-transparent transition-opacity duration-200 ${listFade ? "opacity-100" : "opacity-0"}`}
-            />
+            {listFade && (
+              <div
+                aria-hidden
+                className="pointer-events-none absolute inset-x-0 bottom-0 h-6 bg-gradient-to-t from-surface to-transparent"
+              />
+            )}
           </div>
           </div>
           {!useMobileLayout && !listCollapsed && (
