@@ -24,7 +24,14 @@ export function ThemeToggle({
     } catch {
       /* ignore */
     }
-    document.documentElement.setAttribute("data-theme", next ? "dark" : "light");
+    const root = document.documentElement;
+    root.classList.add("theme-switching");
+    root.setAttribute("data-theme", next ? "dark" : "light");
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        root.classList.remove("theme-switching");
+      });
+    });
     setDark(next);
   }
 

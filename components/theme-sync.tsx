@@ -16,9 +16,16 @@ function expectedTheme(): string | null {
 
 function applyTheme() {
   const theme = expectedTheme();
-  if (theme) {
-    document.documentElement.setAttribute("data-theme", theme);
-  }
+  if (!theme) return;
+  const el = document.documentElement;
+  if (el.getAttribute("data-theme") === theme) return;
+  el.classList.add("theme-switching");
+  el.setAttribute("data-theme", theme);
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      el.classList.remove("theme-switching");
+    });
+  });
 }
 
 export function ThemeSync() {
@@ -30,10 +37,7 @@ export function ThemeSync() {
         if (m.type !== "attributes" || m.attributeName !== "data-theme") {
           continue;
         }
-        const expected = expectedTheme();
-        if (expected && el.getAttribute("data-theme") !== expected) {
-          el.setAttribute("data-theme", expected);
-        }
+        applyTheme();
       }
     });
     observer.observe(el, { attributes: true, attributeFilter: ["data-theme"] });

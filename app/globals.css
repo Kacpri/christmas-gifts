@@ -160,6 +160,13 @@ html[data-theme="dark"] ::-webkit-scrollbar-thumb {
   }
 }
 
+html.theme-switching,
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition: none !important;
+}
+
 .no-scrollbar {
   scrollbar-width: none;
   -ms-overflow-style: none;
