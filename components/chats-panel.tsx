@@ -3363,16 +3363,19 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
       }
       const gid = data.id as number;
       const memberIds = [me, ...groupSelected];
-      const { error: membersError } = await supabase
-        .from("group_chat_members")
-        .upsert(
-          memberIds.map((user_id) => ({ group_chat_id: gid, user_id })),
-          { onConflict: "group_chat_id,user_id" }
-        );
-      if (membersError) {
-        console.error("group_chat_members upsert:", membersError.message);
-        setGroupError(membersError.message);
-        return;
+      const otherMembers = [...groupSelected];
+      if (otherMembers.length > 0) {
+        const { error: membersError } = await supabase
+          .from("group_chat_members")
+          .upsert(
+            otherMembers.map((user_id) => ({ group_chat_id: gid, user_id })),
+            { onConflict: "group_chat_id,user_id" }
+          );
+        if (membersError) {
+          console.error("group_chat_members upsert:", membersError.message);
+          setGroupError(membersError.message);
+          return;
+        }
       }
       setGroupNew((prev) => ({
         ...prev,
