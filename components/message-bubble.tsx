@@ -527,7 +527,7 @@ function MessageBubbleBase({
                 {showTime && (
                   <span
                     className={`inline-flex items-center gap-0.5 ${
-                      hasReactions ? "float-right" : ""
+                      hasReactions ? "float-right mt-0.5" : ""
                     }`}
                   >
                     <TimeTicks
