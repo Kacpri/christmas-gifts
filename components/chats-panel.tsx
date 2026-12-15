@@ -4052,7 +4052,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
             <div
               ref={listRef}
               onScroll={updateListFade}
-              className="no-scrollbar flex h-full flex-col gap-2 overflow-y-auto overscroll-contain pr-0.5"
+              className="chat-scroll flex h-full flex-col gap-2 overflow-y-auto overscroll-contain pr-0.5"
             >
             {visibleListItems.length === 0 && (
               <p className="text-sm text-faint">
