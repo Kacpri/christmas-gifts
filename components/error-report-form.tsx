@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useActionState, useState } from "react";
+import { useCallback, useEffect, useActionState, useRef, useState } from "react";
 
 import { createErrorReport, type ActionResult } from "@/app/actions";
 import { BottomSheet } from "@/components/bottom-sheet";
+import { Lightbox } from "@/components/lightbox";
 import { Presence } from "@/components/presence";
 import { useMediaQuery } from "@/lib/use-media-query";
 
@@ -24,6 +25,7 @@ export function ErrorReportForm({
   const [screenshot, setScreenshot] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [capturing, setCapturing] = useState(false);
+  const [lightbox, setLightbox] = useState(false);
   const isDesktop = useMediaQuery("(min-width: 768px)");
 
   const capture = useCallback(async () => {
@@ -55,14 +57,31 @@ export function ErrorReportForm({
     }
   }, [activePanel]);
 
+  const captureRef = useRef(capture);
+  captureRef.current = capture;
+
   useEffect(() => {
     if (open) {
       setSent(false);
       setError(null);
       setScreenshot(null);
-      void capture();
+      setLightbox(false);
+      void captureRef.current();
     }
-  }, [open, capture]);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const { body, documentElement } = document;
+    const prevBody = body.style.overflow;
+    const prevHtml = documentElement.style.overflow;
+    body.style.overflow = "hidden";
+    documentElement.style.overflow = "hidden";
+    return () => {
+      body.style.overflow = prevBody;
+      documentElement.style.overflow = prevHtml;
+    };
+  }, [open]);
 
   useEffect(() => {
     if (state.ok) {
@@ -121,11 +140,18 @@ export function ErrorReportForm({
       </div>
       {screenshot && previewUrl ? (
         <div className="flex items-center gap-3">
-          <img
-            src={previewUrl}
-            alt="Podgląd zrzutu ekranu"
-            className="h-20 w-20 shrink-0 rounded-lg border border-input-line object-cover"
-          />
+          <button
+            type="button"
+            onClick={() => setLightbox(true)}
+            aria-label="Powiększ podgląd zrzutu"
+            className="shrink-0 cursor-pointer rounded-lg border border-input-line"
+          >
+            <img
+              src={previewUrl}
+              alt="Podgląd zrzutu ekranu"
+              className="h-20 w-20 rounded-lg object-cover"
+            />
+          </button>
           <div className="flex flex-col gap-1 text-left">
             <button
               type="button"
@@ -142,6 +168,9 @@ export function ErrorReportForm({
               Usuń zrzut
             </button>
           </div>
+          {lightbox && (
+            <Lightbox src={previewUrl} onClose={() => setLightbox(false)} />
+          )}
         </div>
       ) : (
         <button
