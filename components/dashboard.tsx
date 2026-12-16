@@ -62,7 +62,7 @@ import { LogoutButton } from "@/components/logout-button";
 import { Menu, MenuItem } from "@/components/menu";
 import { LotteryReveal } from "@/components/lottery-reveal";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { NameForm } from "@/components/name-form";
+import { ProfileMenuSection } from "@/components/profile-menu-section";
 import { NotificationToggle } from "@/components/notification-toggle";
 import { DishForm, type Dish } from "@/components/dish-form";
 import type { PlaylistPanelData } from "@/components/playlist-panel";
@@ -102,7 +102,6 @@ const MemoChatsPanel = memo(ChatsPanel);
 const MemoChildrenPanel = memo(ChildrenPanel);
 const MemoDishForm = memo(DishForm);
 const MemoGroupChatSection = memo(GroupChatSection);
-const MemoNameForm = memo(NameForm);
 const MemoOrganizerPanel = memo(OrganizerPanel);
 const MemoPlaylistPanel = memo(PlaylistPanel);
 const MemoReadySection = memo(ReadySection);
@@ -110,7 +109,6 @@ const MemoWishForm = memo(WishForm);
 const MemoGiftsBody = memo(GiftsBody);
 
 export type PanelId =
-  | "profile"
   | "gifts"
   | "group-chat"
   | "wishes"
@@ -121,7 +119,6 @@ export type PanelId =
   | "organizer";
 
 const ALL_PANELS: PanelId[] = [
-  "profile",
   "ready",
   "gifts",
   "group-chat",
@@ -138,7 +135,6 @@ type Layout = {
 
 const DEFAULT_LAYOUT: Layout = {
   order: [
-    "profile",
     "ready",
     "gifts",
     "wishes",
@@ -568,15 +564,6 @@ function PanelIconSvg({ children }: { children: ReactNode }) {
   );
 }
 
-function ProfileIcon() {
-  return (
-    <PanelIconSvg>
-      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-      <circle cx="12" cy="7" r="4" />
-    </PanelIconSvg>
-  );
-}
-
 function ReadyIcon() {
   return (
     <PanelIconSvg>
@@ -692,7 +679,6 @@ function PlaylistIcon() {
 }
 
 const PANEL_ICONS: Record<PanelId, ReactNode> = {
-  profile: <ProfileIcon />,
   ready: <ReadyIcon />,
   gifts: <GiftsIcon />,
   "group-chat": <GroupChatIcon />,
@@ -1438,9 +1424,7 @@ export function Dashboard({
   } | null;
 }) {
   const [layout, setLayout] = useState<Layout>(DEFAULT_LAYOUT);
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({
-    profile: true,
-  });
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [view, setView] = useState<"1col" | "2col">("2col");
   const [editMode, setEditMode] = useState(false);
   const [activeId, setActiveId] = useState<PanelId | null>(null);
@@ -1715,7 +1699,7 @@ export function Dashboard({
 
   function resetLayout() {
     setLayout(DEFAULT_LAYOUT);
-    setCollapsed({ profile: true });
+    setCollapsed({});
     try {
       localStorage.removeItem(STORAGE_KEY);
     } catch {
@@ -1905,16 +1889,6 @@ export function Dashboard({
     : null;
 
   const panels: Record<PanelId, { title: string; body: ReactNode }> = {
-    profile: {
-      title: "Twoje dane",
-      body: (
-        <MemoNameForm
-          fullName={profile.fullName}
-          avatarUrl={profile.avatarUrl}
-          hasUpload={profile.hasUpload}
-        />
-      ),
-    },
     gifts: {
       title: "Prezenty",
       body: (
@@ -2270,6 +2244,11 @@ export function Dashboard({
                   {userName}
                 </span>
               </div>
+              <ProfileMenuSection
+                fullName={profile.fullName}
+                hasUpload={profile.hasUpload}
+                tone="dark"
+              />
               <div className="mx-1 my-1 border-t border-cream/20" />
               <MenuItem onClick={() => setEditMode(true)}>
                 <SlidersIcon />
@@ -2317,6 +2296,11 @@ export function Dashboard({
             <Avatar name={userName} src={profile.avatarUrl} size={32} />
             <span className="truncate font-medium text-ink">{userName}</span>
           </div>
+          <ProfileMenuSection
+            fullName={profile.fullName}
+            hasUpload={profile.hasUpload}
+            tone="light"
+          />
           <div className="mx-1 border-t border-line" />
           <button
             type="button"

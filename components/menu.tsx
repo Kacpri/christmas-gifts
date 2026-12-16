@@ -1,6 +1,8 @@
 "use client";
 
 import {
+  createContext,
+  useContext,
   useEffect,
   useRef,
   useState,
@@ -8,6 +10,8 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
+
+const MenuCloseContext = createContext<() => void>(() => {});
 
 export function Menu({
   trigger,
@@ -97,12 +101,13 @@ export function Menu({
           ref={panelRef}
           role="menu"
           onKeyDown={onPanelKeyDown}
-          onClick={() => setOpen(false)}
           className={`absolute top-full z-40 mt-1.5 min-w-44 rounded-xl border border-cream/20 bg-background p-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.35)] ${
             align === "end" ? "right-0" : "left-0"
           } ${panelClassName}`}
         >
-          {children}
+          <MenuCloseContext.Provider value={() => setOpen(false)}>
+            {children}
+          </MenuCloseContext.Provider>
         </div>
       )}
     </div>
@@ -122,12 +127,16 @@ export function MenuItem({
   radio?: boolean;
   children: ReactNode;
 }) {
+  const close = useContext(MenuCloseContext);
   return (
     <button
       type="button"
       role={radio ? "menuitemradio" : "menuitem"}
       aria-checked={radio ? active ?? false : undefined}
-      onClick={onClick}
+      onClick={() => {
+        onClick?.();
+        close();
+      }}
       className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm ${
         danger
           ? "font-semibold text-[#e0685c] hover:bg-[#e0685c]/15"
