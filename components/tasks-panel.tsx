@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useActionState } from "react";
+import { useEffect, useState, useActionState } from "react";
 
 import {
   addTask,
@@ -125,9 +125,11 @@ function CheckSquare({
 export function TasksPanel({
   tasks,
   onGoToPanel,
+  onProgressChange,
 }: {
   tasks: TasksData;
   onGoToPanel?: (id: string) => void;
+  onProgressChange?: (p: { incomplete: number; total: number }) => void;
 }) {
   const [addState, addAction, adding] = useActionState(addTask, empty);
   const [deleteState, deleteAction] = useActionState(deleteTask, empty);
@@ -138,9 +140,23 @@ export function TasksPanel({
   const [addOpen, setAddOpen] = useState(false);
   const [addText, setAddText] = useState("");
   const [addDeadline, setAddDeadline] = useState("");
+  const [doneOverrides, setDoneOverrides] = useState<Record<string, boolean>>({});
 
-  const incomplete = tasks.tasks.filter((t) => !t.done).length;
-  const allDone = tasks.tasks.length > 0 && incomplete === 0;
+  // Dane z serwera są autorytatywne — czyścimy optymistyczne override po aktualizacji
+  useEffect(() => {
+    setDoneOverrides({});
+  }, [tasks]);
+
+  const effectiveDone = (task: Task): boolean =>
+    doneOverrides[task.key] ?? task.done;
+
+  const total = tasks.tasks.length;
+  const incomplete = tasks.tasks.filter((t) => !effectiveDone(t)).length;
+  const allDone = total > 0 && incomplete === 0;
+
+  useEffect(() => {
+    onProgressChange?.({ incomplete, total });
+  }, [incomplete, total, onProgressChange]);
 
   function submitAdd(e: React.FormEvent) {
     e.preventDefault();
@@ -177,16 +193,20 @@ export function TasksPanel({
   }
 
   function toggleManual(task: Task) {
+    const newDone = !effectiveDone(task);
+    setDoneOverrides((prev) => ({ ...prev, [task.key]: newDone }));
     const fd = new FormData();
     fd.set("id", String(task.manualId));
-    fd.set("done", String(!task.done));
+    fd.set("done", String(newDone));
     toggleAction(fd);
   }
 
   function toggleGift(task: Task) {
+    const newDone = !effectiveDone(task);
+    setDoneOverrides((prev) => ({ ...prev, [task.key]: newDone }));
     const fd = new FormData();
     fd.set("id", String(task.assignmentId));
-    fd.set("done", String(!task.done));
+    fd.set("done", String(newDone));
     giftAction(fd);
   }
 
@@ -210,18 +230,19 @@ export function TasksPanel({
       ) : (
         <ul className="space-y-2">
           {tasks.tasks.map((task) => {
+            const done = effectiveDone(task);
             const overdue =
-              !!task.deadline && !task.done && new Date(task.deadline) < new Date();
+              !!task.deadline && !done && new Date(task.deadline) < new Date();
             return (
               <li
                 key={task.key}
                 className="flex items-center gap-2.5 rounded-[10px] bg-mist px-3 py-2.5"
               >
                 {task.kind === "auto" && (
-                  <CheckSquare checked={task.done} interactive={false} label={task.label} />
+                  <CheckSquare checked={done} interactive={false} label={task.label} />
                 )}
                 {task.kind === "action" &&
-                  (task.done ? (
+                  (done ? (
                     <CheckSquare checked interactive={false} label={task.label} />
                   ) : (
                     <button
@@ -234,7 +255,7 @@ export function TasksPanel({
                   ))}
                 {task.kind === "gift" && (
                   <CheckSquare
-                    checked={task.done}
+                    checked={done}
                     interactive
                     pending={gifting}
                     onToggle={() => toggleGift(task)}
@@ -243,7 +264,7 @@ export function TasksPanel({
                 )}
                 {task.kind === "manual" && (
                   <CheckSquare
-                    checked={task.done}
+                    checked={done}
                     interactive
                     pending={toggling}
                     onToggle={() => toggleManual(task)}
@@ -253,7 +274,7 @@ export function TasksPanel({
 
                 <span
                   className={`min-w-0 flex-1 truncate text-sm ${
-                    task.done ? "text-faint line-through" : "text-ink"
+                    done ? "text-faint line-through" : "text-ink"
                   }`}
                 >
                   {task.label}
