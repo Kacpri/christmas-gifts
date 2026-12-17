@@ -333,9 +333,9 @@ function MessageBubbleBase({
       }}
       aria-label="Dodaj reakcję"
       title="Dodaj reakcję"
-      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-input-line bg-surface text-muted shadow-sm transition-colors hover:text-ink"
+      className="inline-flex shrink-0 items-center justify-center gap-1 rounded-full border border-input-line bg-surface px-2 py-0.5 text-[13px] leading-5 text-muted shadow-sm transition-colors hover:text-ink"
     >
-      <SmileyIcon />
+      <SmileyPlusIcon />
     </button>
   ) : null;
 
@@ -645,7 +645,6 @@ function MessageBubbleBase({
             isOwn ? "reactions-own" : "reactions-received"
           }`}
         >
-          {!isOwn && lastMsgEmojiButton}
           {message.reactions.map((r) => (
             <button
               key={r.emoji}
@@ -666,7 +665,7 @@ function MessageBubbleBase({
               )}
             </button>
           ))}
-          {isOwn && lastMsgEmojiButton}
+          {lastMsgEmojiButton}
         </div>
       )}
       </div>
@@ -969,6 +968,29 @@ function SmileyIcon() {
       <path d="M8 14s1.5 2 4 2 4-2 4-2" />
       <line x1="9" x2="9.01" y1="9" y2="9" />
       <line x1="15" x2="15.01" y1="9" y2="9" />
+    </svg>
+  );
+}
+
+function SmileyPlusIcon() {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <circle cx="12" cy="12" r="10" />
+      <path d="M8 14s1.5 2 4 2 4-2 4-2" />
+      <line x1="9" x2="9.01" y1="9" y2="9" />
+      <line x1="15" x2="15.01" y1="9" y2="9" />
+      <path d="M19 5v6" />
+      <path d="M16 8h6" />
     </svg>
   );
 }
