@@ -1100,7 +1100,7 @@ export default async function Home() {
       if (listAssignment && listGift) {
         taskList.push({
           key: "gift-list",
-          label: `Kup prezent z listy (dla ${listGift.person})`,
+          label: `Kup prezent z listy (dla ${declineName(listGift.person, "gen")})`,
           done: listAssignment.gift_done,
           kind: "gift",
           group: 0,
@@ -1112,7 +1112,7 @@ export default async function Home() {
       if (themeAssignment && themeGift) {
         taskList.push({
           key: "gift-theme",
-          label: `Kup prezent tematyczny (dla ${themeGift.person})`,
+          label: `Kup prezent tematyczny (dla ${declineName(themeGift.person, "gen")})`,
           done: themeAssignment.gift_done,
           kind: "gift",
           group: 0,
@@ -1127,9 +1127,11 @@ export default async function Home() {
     if (!r.is_mine) continue;
     const wish = wishById.get(r.child_wish_id);
     if (!wish) continue;
+    const child = childById.get(wish.child_id);
+    const childName = child?.name ? declineName(child.name, "gen") : "dziecka";
     taskList.push({
       key: `child-wish-${r.child_wish_id}`,
-      label: `Kup prezent dla dziecka: ${wish.text}`,
+      label: `Kup prezent dla ${childName}: ${wish.text}`,
       done: r.state === "purchased",
       kind: "auto",
       group: 0,
