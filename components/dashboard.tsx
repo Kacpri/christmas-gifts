@@ -27,7 +27,6 @@ import {
   memo,
   useCallback,
   useEffect,
-  useActionState,
   useLayoutEffect,
   useRef,
   useState,
@@ -37,7 +36,6 @@ import {
   type Ref,
 } from "react";
 
-import { toggleGiftReady } from "@/app/actions";
 import { Avatar } from "@/components/avatar";
 import {
   BottomSheet,
@@ -66,7 +64,7 @@ import { ProfileMenuSection } from "@/components/profile-menu-section";
 import { NotificationToggle } from "@/components/notification-toggle";
 import { DishForm, type Dish } from "@/components/dish-form";
 import type { PlaylistPanelData } from "@/components/playlist-panel";
-import { ReadySection } from "@/components/ready-section";
+import { TasksPanel, type TasksData } from "@/components/tasks-panel";
 import { WishForm, type Wish } from "@/components/wish-form";
 import {
   effectiveListBudget,
@@ -104,7 +102,7 @@ const MemoDishForm = memo(DishForm);
 const MemoGroupChatSection = memo(GroupChatSection);
 const MemoOrganizerPanel = memo(OrganizerPanel);
 const MemoPlaylistPanel = memo(PlaylistPanel);
-const MemoReadySection = memo(ReadySection);
+const MemoTasksPanel = memo(TasksPanel);
 const MemoWishForm = memo(WishForm);
 const MemoGiftsBody = memo(GiftsBody);
 
@@ -115,11 +113,11 @@ export type PanelId =
   | "potrawy"
   | "playlista"
   | "children"
-  | "ready"
+  | "zadania"
   | "organizer";
 
 const ALL_PANELS: PanelId[] = [
-  "ready",
+  "zadania",
   "gifts",
   "group-chat",
   "wishes",
@@ -135,7 +133,7 @@ type Layout = {
 
 const DEFAULT_LAYOUT: Layout = {
   order: [
-    "ready",
+    "zadania",
     "gifts",
     "wishes",
     "potrawy",
@@ -162,7 +160,6 @@ export type GiftsData =
       kind: "done";
       listGift: { person: string; avatarUrl: string | null; wishes: Wish[] };
       themeGift: { person: string; avatarUrl: string | null; theme: string };
-      giftReady: boolean;
     }
   | { kind: "late" }
   | { kind: "waiting"; count: number };
@@ -486,65 +483,6 @@ function LockIcon() {
   );
 }
 
-function GiftIcon() {
-  return (
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-    >
-      <rect x="3" y="8" width="18" height="4" rx="1" />
-      <path d="M12 8v13" />
-      <path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7" />
-      <path d="M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5" />
-    </svg>
-  );
-}
-
-function GiftCheckIcon() {
-  return (
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-    >
-      <rect x="3" y="8" width="18" height="4" rx="1" />
-      <path d="M12 8v13" />
-      <path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7" />
-      <path d="m9 19 2 2 4-4" />
-    </svg>
-  );
-}
-
-function GiftSpinnerIcon() {
-  return (
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      className="animate-spin"
-      aria-hidden
-    >
-      <path d="M21 12a9 9 0 1 1-6.219-8.56" />
-    </svg>
-  );
-}
 
 function PanelIconSvg({ children }: { children: ReactNode }) {
   return (
@@ -564,11 +502,12 @@ function PanelIconSvg({ children }: { children: ReactNode }) {
   );
 }
 
-function ReadyIcon() {
+function TaskIcon() {
   return (
     <PanelIconSvg>
-      <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
-      <path d="m9 11 3 3L22 4" />
+      <rect x="8" y="2" width="8" height="4" rx="1" />
+      <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+      <path d="m9 14 2 2 4-4" />
     </PanelIconSvg>
   );
 }
@@ -679,7 +618,7 @@ function PlaylistIcon() {
 }
 
 const PANEL_ICONS: Record<PanelId, ReactNode> = {
-  ready: <ReadyIcon />,
+  zadania: <TaskIcon />,
   gifts: <GiftsIcon />,
   "group-chat": <GroupChatIcon />,
   wishes: <WishesIcon />,
@@ -1034,10 +973,6 @@ function GiftsBody({
   listBudget: number;
   themeBudget: number;
 }) {
-  const [giftState, giftAction, giftPending] = useActionState(
-    toggleGiftReady,
-    { ok: false }
-  );
   if (gifts.kind === "late") {
     return (
       <div className="rounded-[10px] border border-dashed border-line bg-mist p-4 text-sm text-muted">
@@ -1138,39 +1073,6 @@ function GiftsBody({
         </div>
       </article>
 
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          const fd = new FormData();
-          fd.set("gift_ready", String(!gifts.giftReady));
-          giftAction(fd);
-        }}
-      >
-        <button
-          type="submit"
-          disabled={giftPending}
-          className={`inline-flex w-fit items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition-colors disabled:opacity-60 ${
-            gifts.giftReady
-              ? "bg-accent text-white hover:bg-accent/90"
-              : "border border-accent bg-surface text-accent hover:bg-mist"
-          }`}
-        >
-          {giftPending ? (
-            <GiftSpinnerIcon />
-          ) : gifts.giftReady ? (
-            <GiftCheckIcon />
-          ) : (
-            <GiftIcon />
-          )}
-          {gifts.giftReady
-            ? "Prezent gotowy — kliknij, aby odznaczyć"
-            : "Oznacz prezent jako gotowy"}
-        </button>
-        {!giftState.ok && giftState.error && (
-          <p className="mt-2 text-sm text-red-600">{giftState.error}</p>
-        )}
-      </form>
-
       <p className="flex items-center gap-2 text-sm text-[#4a5c50] dark:text-muted">
         <LockIcon />
         Tylko Ty widzisz, komu kupujesz prezent.
@@ -1253,79 +1155,6 @@ function capitalizeFirst(s: string) {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-function ReadyDoneBadge() {
-  return (
-    <span className="inline-flex h-[26px] items-center gap-1.5 rounded-full bg-sage-200 px-2.5 text-xs font-bold text-list-ink">
-      <svg
-        width="13"
-        height="13"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden
-      >
-        <path d="M20 6L9 17l-5-5" />
-      </svg>
-      Gotowe
-    </span>
-  );
-}
-
-function readyHeader(
-  ready: {
-    hasWish: boolean;
-    hasTheme: boolean;
-    isReady: boolean;
-    lotteryDone: boolean;
-    lateJoiner: boolean;
-  },
-  onMissingClick: () => void
-): { subtitle: string; badge: ReactNode } {
-  if (ready.lateJoiner) {
-    return {
-      subtitle: "Losowanie już się odbyło — gotowość nie jest wymagana.",
-      badge: null,
-    };
-  }
-  if (ready.lotteryDone) {
-    return { subtitle: "Losowanie już się odbyło.", badge: null };
-  }
-  if (ready.isReady) {
-    return { subtitle: "Dodane: życzenia i temat prezentu", badge: <ReadyDoneBadge /> };
-  }
-  if (ready.hasWish && ready.hasTheme) {
-    return {
-      subtitle: "Wszystko uzupełnione — potwierdź gotowość.",
-      badge: (
-        <span className="inline-flex h-[26px] items-center rounded-full bg-honey-200 px-2.5 text-xs font-bold text-honey-800">
-          Do potwierdzenia
-        </span>
-      ),
-    };
-  }
-  const missing = [
-    !ready.hasWish && "życzenia",
-    !ready.hasTheme && "temat",
-  ]
-    .filter(Boolean)
-    .join(" i ");
-  return {
-    subtitle: "Potwierdź gotowość, gdy uzupełnisz listę życzeń i temat.",
-    badge: (
-      <button
-        type="button"
-        onClick={onMissingClick}
-        className="inline-flex h-[26px] items-center rounded-full bg-honey-200 px-2.5 text-xs font-bold text-honey-800 hover:opacity-80"
-      >
-        Brakuje: {missing}
-      </button>
-    ),
-  };
-}
-
 function DashboardSkeleton() {
   return (
     <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 px-5 pb-16 pt-4 md:pt-7">
@@ -1350,7 +1179,7 @@ export function Dashboard({
   playlist,
   kids,
   party,
-  ready,
+  tasks,
   organizer,
 }: {
   userName: string;
@@ -1387,13 +1216,7 @@ export function Dashboard({
     themeBudget: number | null;
     hiddenPanels: string[];
   };
-  ready: {
-    hasWish: boolean;
-    hasTheme: boolean;
-    isReady: boolean;
-    lotteryDone: boolean;
-    lateJoiner: boolean;
-  };
+  tasks: TasksData;
   organizer: {
     participants: {
       id: string;
@@ -1709,7 +1532,6 @@ export function Dashboard({
 
   const isVisible = (id: PanelId) =>
     (id !== "organizer" || organizer) &&
-    (id !== "ready" || !(ready.lotteryDone || ready.lateJoiner)) &&
     (id !== "gifts" || gifts.kind !== "waiting") &&
     (organizer || !party.hiddenPanels.includes(id));
 
@@ -1951,12 +1773,12 @@ export function Dashboard({
         />
       ),
     },
-    ready: {
-      title: "Gotowość",
+    zadania: {
+      title: "Zadania",
       body: (
-        <MemoReadySection
-          {...ready}
-          count={gifts.kind === "waiting" ? gifts.count : 0}
+        <MemoTasksPanel
+          tasks={tasks}
+          onGoToPanel={(id) => goToPanel(id as PanelId)}
         />
       ),
     },
@@ -1968,9 +1790,8 @@ export function Dashboard({
     },
   };
 
-  function goToWishes() {
-    goToPanel("wishes");
-  }
+  const taskTotal = tasks.tasks.length;
+  const taskIncomplete = tasks.tasks.filter((t) => !t.done).length;
 
   function goToPanel(id: PanelId) {
     setCollapsed((prev) => ({ ...prev, [id]: false }));
@@ -1980,10 +1801,6 @@ export function Dashboard({
   }
 
   function renderCard(id: PanelId, index: number) {
-    const isReadyPanel = id === "ready";
-    const readyInfo = isReadyPanel
-      ? readyHeader(ready, goToWishes)
-      : null;
     return (
       <PanelCard
         key={id}
@@ -1995,14 +1812,14 @@ export function Dashboard({
             <span className="rounded-full bg-sage-100 px-2 py-0.5 text-xs font-semibold text-accent dark:bg-sage-300 dark:text-[#e6f6ec]">
               {wishCount}/5
             </span>
+          ) : id === "zadania" ? (
+            <span className="rounded-full bg-sage-100 px-2 py-0.5 text-xs font-semibold text-accent dark:bg-sage-300 dark:text-[#e6f6ec]">
+              {taskIncomplete}/{taskTotal}
+            </span>
           ) : undefined
         }
         badge={id === "group-chat" && collapsed[id] ? groupUnread : 0}
-        subtitle={readyInfo?.subtitle}
-        headerRight={readyInfo ? readyInfo.badge : undefined}
-        noCollapse={isReadyPanel}
-        compact={isReadyPanel}
-        collapsed={isReadyPanel ? false : !!collapsed[id]}
+        collapsed={!!collapsed[id]}
         onToggle={() =>
           setCollapsed((prev) => ({ ...prev, [id]: !prev[id] }))
         }
@@ -2014,10 +1831,7 @@ export function Dashboard({
         onHeightChange={handleHeightChange}
         onAnimState={handleAnimState}
       >
-        {isReadyPanel &&
-        (ready.lotteryDone || ready.lateJoiner)
-          ? null
-          : panels[id].body}
+        {panels[id].body}
       </PanelCard>
     );
   }

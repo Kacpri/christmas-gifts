@@ -11,6 +11,7 @@ import {
 } from "@/components/chats-panel";
 import { type ChildWishZrutka } from "@/components/children-panel";
 import { Dashboard, type GiftsData } from "@/components/dashboard";
+import { type Task, type TasksData } from "@/components/tasks-panel";
 import { attachReplies } from "@/lib/chat-message";
 import type { Wish } from "@/components/wish-form";
 import { declineName } from "@/lib/declension";
@@ -31,6 +32,7 @@ export default async function Home() {
     { data: allWishRows },
     { data: allThemeRows },
     { data: myAssignments },
+    { data: myTaskRows },
     { data: myAsDrawee },
     { data: myMessages },
     { data: myReads },
@@ -89,8 +91,13 @@ export default async function Home() {
     supabase.from("themes").select("user_id, theme"),
     supabase
       .from("assignments")
-      .select("lottery_type, drawee_id")
+      .select("id, lottery_type, drawee_id, gift_done")
       .eq("drawer_id", user.id),
+    supabase
+      .from("manual_tasks")
+      .select("id, text, deadline, done, created_at")
+      .eq("user_id", user.id)
+      .order("created_at"),
     supabase
       .from("assignments")
       .select("lottery_type, drawer_id")
@@ -1047,10 +1054,117 @@ export default async function Home() {
 
   const gifts: GiftsData =
     lotteryDone && listGift && themeGift
-      ? { kind: "done", listGift, themeGift, giftReady: profile?.gift_ready ?? false }
+      ? { kind: "done", listGift, themeGift }
       : isLateJoiner
         ? { kind: "late" }
         : { kind: "waiting", count: participants?.length ?? 0 };
+
+  const partyStartsAt = partyRow?.starts_at ?? null;
+  const mySongLimit =
+    typeof partyRow?.tracks_per_user === "number"
+      ? partyRow.tracks_per_user
+      : 5;
+  const taskList: Task[] = [];
+  if (!isLateJoiner) {
+    if (!lotteryDone) {
+      taskList.push({
+        key: "wishes",
+        label: "Dodaj życzenia (min. 2)",
+        done: myWishes.length >= 2,
+        kind: "auto",
+        group: 0,
+        deadline: partyStartsAt,
+        linkPanel: "wishes",
+      });
+      taskList.push({
+        key: "theme",
+        label: "Dodaj temat prezentu",
+        done: Boolean(myTheme?.theme),
+        kind: "auto",
+        group: 0,
+        deadline: partyStartsAt,
+        linkPanel: "wishes",
+      });
+      taskList.push({
+        key: "ready",
+        label: "Potwierdź gotowość",
+        done: isReady,
+        kind: "action",
+        group: 0,
+        deadline: partyStartsAt,
+      });
+    } else {
+      const listAssignment = myAssignments?.find((a) => a.lottery_type === 1);
+      const themeAssignment = myAssignments?.find((a) => a.lottery_type === 2);
+      if (listAssignment && listGift) {
+        taskList.push({
+          key: "gift-list",
+          label: `Kup prezent z listy (dla ${listGift.person})`,
+          done: listAssignment.gift_done,
+          kind: "gift",
+          group: 0,
+          deadline: partyStartsAt,
+          linkPanel: "gifts",
+          assignmentId: listAssignment.id,
+        });
+      }
+      if (themeAssignment && themeGift) {
+        taskList.push({
+          key: "gift-theme",
+          label: `Kup prezent tematyczny (dla ${themeGift.person})`,
+          done: themeAssignment.gift_done,
+          kind: "gift",
+          group: 0,
+          deadline: partyStartsAt,
+          linkPanel: "gifts",
+          assignmentId: themeAssignment.id,
+        });
+      }
+    }
+  }
+  taskList.push({
+    key: "dishes",
+    label: "Dodaj potrawę",
+    done: dishes.length >= 1,
+    kind: "auto",
+    group: 1,
+    counter: { value: dishes.length },
+    deadline: partyStartsAt,
+    linkPanel: "potrawy",
+  });
+  taskList.push({
+    key: "songs",
+    label: "Dodaj piosenkę",
+    done: myTrackCount >= mySongLimit,
+    kind: "auto",
+    group: 1,
+    counter: { value: myTrackCount, target: mySongLimit },
+    deadline: partyStartsAt,
+    linkPanel: "playlista",
+  });
+  for (const mt of myTaskRows ?? []) {
+    taskList.push({
+      key: `manual-${mt.id}`,
+      label: mt.text,
+      done: mt.done,
+      kind: "manual",
+      group: 2,
+      deadline: mt.deadline,
+      manualId: mt.id,
+    });
+  }
+  taskList.sort((a, b) => {
+    if (a.done !== b.done) return a.done ? 1 : -1;
+    if (a.group !== b.group) return a.group - b.group;
+    const da = a.deadline ?? "9999-12-31";
+    const db = b.deadline ?? "9999-12-31";
+    return da < db ? -1 : da > db ? 1 : 0;
+  });
+  const tasks: TasksData = {
+    tasks: taskList,
+    isLateJoiner,
+    lotteryDone,
+  };
 
   return (
     <Dashboard
@@ -1151,13 +1265,7 @@ export default async function Home() {
             )
           : [],
       }}
-      ready={{
-        hasWish: (myWishes ?? []).length >= 2,
-        hasTheme: Boolean(myTheme?.theme),
-        isReady,
-        lotteryDone,
-        lateJoiner: isLateJoiner,
-      }}
+      tasks={tasks}
       organizer={
         profile?.is_organizer
           ? {

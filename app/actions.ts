@@ -479,16 +479,87 @@ export async function markReady(
   return { ok: true };
 }
 
-export async function toggleGiftReady(
+export async function addTask(
   _prev: ActionResult,
   formData: FormData
 ): Promise<ActionResult> {
   const { supabase, user } = await requireUser();
-  const giftReady = formData.get("gift_ready") === "true";
+  const text = String(formData.get("text") ?? "").trim();
+  const deadlineRaw = String(formData.get("deadline") ?? "").trim();
+  if (!text) return { ok: false, error: "Wpisz zadanie." };
+  if (text.length > 200) {
+    return { ok: false, error: "Zadanie: maks. 200 znaków." };
+  }
+  let deadline: string | null = null;
+  if (deadlineRaw) {
+    const d = new Date(deadlineRaw);
+    if (Number.isNaN(d.getTime())) {
+      return { ok: false, error: "Nieprawidłowy termin." };
+    }
+    deadline = d.toISOString();
+  }
   const { error } = await supabase
-    .from("profiles")
-    .update({ gift_ready: giftReady })
-    .eq("id", user.id);
+    .from("manual_tasks")
+    .insert({ user_id: user.id, text, deadline });
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/");
+  return { ok: true };
+}
+
+export async function deleteTask(
+  _prev: ActionResult,
+  formData: FormData
+): Promise<ActionResult> {
+  const { supabase, user } = await requireUser();
+  const id = Number(formData.get("id"));
+  if (!Number.isInteger(id) || id <= 0) {
+    return { ok: false, error: "Nieprawidłowe zadanie." };
+  }
+  const { error } = await supabase
+    .from("manual_tasks")
+    .delete()
+    .eq("id", id)
+    .eq("user_id", user.id);
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/");
+  return { ok: true };
+}
+
+export async function toggleTask(
+  _prev: ActionResult,
+  formData: FormData
+): Promise<ActionResult> {
+  const { supabase, user } = await requireUser();
+  const id = Number(formData.get("id"));
+  const done = formData.get("done") === "true";
+  if (!Number.isInteger(id) || id <= 0) {
+    return { ok: false, error: "Nieprawidłowe zadanie." };
+  }
+  const { error } = await supabase
+    .from("manual_tasks")
+    .update({ done })
+    .eq("id", id)
+    .eq("user_id", user.id);
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/");
+  return { ok: true };
+}
+
+export async function toggleGiftDone(
+  _prev: ActionResult,
+  formData: FormData
+): Promise<ActionResult> {
+  const { supabase, user } = await requireUser();
+  const id = Number(formData.get("id"));
+  const done = formData.get("done") === "true";
+  if (!Number.isInteger(id) || id <= 0) {
+    return { ok: false, error: "Nieprawidłowe zadanie." };
+  }
+  const { error } = await supabase
+    .from("assignments")
+    .update({ gift_done: done })
+    .eq("id", id)
+    .eq("drawer_id", user.id);
   if (error) return { ok: false, error: error.message };
   revalidatePath("/");
   return { ok: true };
@@ -1380,6 +1451,7 @@ export async function savePartyBudgets(
 }
 
 const TOGGLEABLE_PANELS = [
+  "zadania",
   "wishes",
   "potrawy",
   "playlista",
