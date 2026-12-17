@@ -129,7 +129,7 @@ export function TasksPanel({
 }: {
   tasks: TasksData;
   onGoToPanel?: (id: string) => void;
-  onProgressChange?: (p: { incomplete: number; total: number }) => void;
+  onProgressChange?: (p: { done: number; total: number }) => void;
 }) {
   const [addState, addAction, adding] = useActionState(addTask, empty);
   const [deleteState, deleteAction] = useActionState(deleteTask, empty);
@@ -142,21 +142,33 @@ export function TasksPanel({
   const [addDeadline, setAddDeadline] = useState("");
   const [doneOverrides, setDoneOverrides] = useState<Record<string, boolean>>({});
 
-  // Dane z serwera są autorytatywne — czyścimy optymistyczne override po aktualizacji
+  // Serwer jest autorytatywny: override trzymamy tylko dopóki serwer go nie potwierdzi
   useEffect(() => {
-    setDoneOverrides({});
+    setDoneOverrides((prev) => {
+      const keys = Object.keys(prev);
+      if (keys.length === 0) return prev;
+      const next: Record<string, boolean> = {};
+      let changed = false;
+      for (const key of keys) {
+        const val = prev[key];
+        const task = tasks.tasks.find((t) => t.key === key);
+        if (task && task.done !== val) next[key] = val;
+        else changed = true;
+      }
+      return changed ? next : prev;
+    });
   }, [tasks]);
 
   const effectiveDone = (task: Task): boolean =>
     doneOverrides[task.key] ?? task.done;
 
   const total = tasks.tasks.length;
-  const incomplete = tasks.tasks.filter((t) => !effectiveDone(t)).length;
-  const allDone = total > 0 && incomplete === 0;
+  const done = tasks.tasks.filter((t) => effectiveDone(t)).length;
+  const allDone = total > 0 && done === total;
 
   useEffect(() => {
-    onProgressChange?.({ incomplete, total });
-  }, [incomplete, total, onProgressChange]);
+    onProgressChange?.({ done, total });
+  }, [done, total, onProgressChange]);
 
   function submitAdd(e: React.FormEvent) {
     e.preventDefault();

@@ -1258,7 +1258,7 @@ export function Dashboard({
   const [containerW, setContainerW] = useState(0);
   const [measured, setMeasured] = useState(false);
   const [animating, setAnimating] = useState<Record<string, boolean>>({});
-  const [tasksProgress, setTasksProgress] = useState({ incomplete: 0, total: 0 });
+  const [tasksProgress, setTasksProgress] = useState({ done: 0, total: 0 });
   const containerRef = useRef<HTMLDivElement>(null);
   const chipDragRef = useRef<{
     x: number;
@@ -1813,7 +1813,7 @@ export function Dashboard({
             </span>
           ) : id === "zadania" ? (
             <span className="rounded-full bg-sage-100 px-2 py-0.5 text-xs font-semibold text-accent dark:bg-sage-300 dark:text-[#e6f6ec]">
-              {tasksProgress.incomplete}/{tasksProgress.total}
+              {tasksProgress.done}/{tasksProgress.total}
             </span>
           ) : undefined
         }
