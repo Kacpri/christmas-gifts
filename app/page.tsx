@@ -1123,6 +1123,20 @@ export default async function Home() {
       }
     }
   }
+  for (const r of reservations) {
+    if (!r.is_mine) continue;
+    const wish = wishById.get(r.child_wish_id);
+    if (!wish) continue;
+    taskList.push({
+      key: `child-wish-${r.child_wish_id}`,
+      label: `Kup prezent dla dziecka: ${wish.text}`,
+      done: r.state === "purchased",
+      kind: "auto",
+      group: 0,
+      deadline: partyStartsAt,
+      linkPanel: "children",
+    });
+  }
   taskList.push({
     key: "dishes",
     label: "Dodaj potrawę",
