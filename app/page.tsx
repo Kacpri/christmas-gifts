@@ -1064,6 +1064,7 @@ export default async function Home() {
     typeof partyRow?.tracks_per_user === "number"
       ? partyRow.tracks_per_user
       : 5;
+  const myDishCount = dishes.filter((d) => d.isMine).length;
   const taskList: Task[] = [];
   if (!isLateJoiner) {
     if (!lotteryDone) {
@@ -1125,10 +1126,10 @@ export default async function Home() {
   taskList.push({
     key: "dishes",
     label: "Dodaj potrawę",
-    done: dishes.length >= 1,
+    done: myDishCount >= 1,
     kind: "auto",
     group: 1,
-    counter: { value: dishes.length },
+    counter: { value: myDishCount },
     deadline: partyStartsAt,
     linkPanel: "potrawy",
   });
