@@ -248,7 +248,7 @@ type ListItem = {
   online?: boolean;
 };
 
-const FILTER_TAGS: ("all" | Tag)[] = [
+const FILTER_TAGS: ("all" | Tag | "archiwum")[] = [
   "all",
   "z listy",
   "tematyczny",
@@ -256,6 +256,7 @@ const FILTER_TAGS: ("all" | Tag)[] = [
   "dziecko",
   "zrzutka",
   "grupa",
+  "archiwum",
 ];
 
 const GROUP_GAP_MS = 60_000;
@@ -891,7 +892,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
     sendGroupChatMessage,
     empty
   );
-  const [tagFilter, setTagFilter] = useState<"all" | Tag>("all");
+  const [tagFilter, setTagFilter] = useState<"all" | Tag | "archiwum">("all");
   const [searchQuery, setSearchQuery] = useState("");
   const { set: pinnedSet, toggle: togglePinned, has: isPinned } = usePinnedChats();
   const { set: mutedSet, toggle: toggleMuted, has: isMuted } = useMutedChats();
@@ -1296,8 +1297,12 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
         item.name.toLowerCase().includes(q)
       );
     }
-    if (tagFilter === "all") return listItems;
-    return listItems.filter((item) => {
+    if (tagFilter === "archiwum") {
+      return listItems.filter((item) => isArchived(item.key));
+    }
+    const active = listItems.filter((item) => !isArchived(item.key));
+    if (tagFilter === "all") return active;
+    return active.filter((item) => {
       if (tagFilter === "anonimowy") {
         return (
           item.tag === "anonimowy" ||
@@ -1307,7 +1312,15 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
       }
       return item.tag === tagFilter;
     });
-  }, [listItems, tagFilter, me, searchQuery]);
+  }, [listItems, tagFilter, me, searchQuery, isArchived]);
+
+  const archivedUnread = useMemo(
+    () =>
+      listItems
+        .filter((i) => isArchived(i.key))
+        .reduce((sum, i) => sum + i.unread, 0),
+    [listItems, isArchived]
+  );
 
   const buildMenuItems = useCallback(
     (item: ListItem): { action: ChatMenuAction; label: string; destructive?: boolean }[] => {
@@ -4233,13 +4246,22 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
                       ? tagFilter === f
                         ? "border-current bg-sage-200 text-list-ink dark:bg-sage-100"
                         : "border-input-line bg-surface text-muted hover:bg-mist"
-                      : tagFilter === f
-                        ? `border-current ${tagBgClass(f)} ${tagTextClass(f)}`
-                        : `border-transparent ${tagBgClass(f)} ${tagTextClass(f)}`
+                      : f === "archiwum"
+                        ? tagFilter === f
+                          ? "border-current bg-gray-200 text-gray-800 dark:bg-gray-700 dark:text-gray-200"
+                          : "border-transparent bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400"
+                        : tagFilter === f
+                          ? `border-current ${tagBgClass(f)} ${tagTextClass(f)}`
+                          : `border-transparent ${tagBgClass(f)} ${tagTextClass(f)}`
                   }`}
                 >
-                  {f !== "all" && <TagPillIcon tag={f} />}
-                  {f === "all" ? "Wszystkie" : f}
+                  {f !== "all" && f !== "archiwum" && <TagPillIcon tag={f} />}
+                  {f === "all" ? "Wszystkie" : f === "archiwum" ? "Zarchiwizowane" : f}
+                  {f === "archiwum" && archivedUnread > 0 && (
+                    <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#14532d] px-1 text-[10px] font-bold text-white dark:bg-accent">
+                      {archivedUnread}
+                    </span>
+                  )}
                 </button>
               ))}
             </div>
