@@ -127,20 +127,6 @@ function PencilIcon() {
   );
 }
 
-function LinkIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" className="h-3.5 w-3.5" aria-hidden>
-      <path
-        d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
 function TrashIcon() {
   return (
     <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4" aria-hidden>
@@ -604,39 +590,38 @@ export function TasksPanel({
                 </div>
 
                 {isExpanded && (
-                  <div className="border-t border-input-line/60 px-3 pb-3 pt-2">
-                    <p className="text-sm font-medium text-ink">{task.label}</p>
-                    {helpText(task) && (
-                      <p className="mt-1 text-xs leading-relaxed text-muted">
-                        {helpText(task)}
-                      </p>
-                    )}
-                    {task.deadline && (
-                      <p className="mt-1.5 text-xs text-faint">
-                        Termin: {formatDeadline(task.deadline)}
-                      </p>
-                    )}
-                    {task.kind === "manual" && task.createdAt && (
-                      <p className="mt-0.5 text-xs text-faint">
-                        Utworzono: {formatDeadline(task.createdAt)}
-                      </p>
-                    )}
-                    {task.kind === "manual" && task.description && (
-                      <p className="mt-2 whitespace-pre-wrap text-sm text-ink">
-                        {task.description}
-                      </p>
-                    )}
+                  <div className="flex items-start gap-2 border-t border-input-line/60 px-3 pb-3 pt-2">
+                    <div className="min-w-0 flex-1">
+                      {helpText(task) && (
+                        <p className="text-xs leading-relaxed text-muted">
+                          {helpText(task)}
+                        </p>
+                      )}
+                      {task.deadline && (
+                        <p className="mt-1 text-xs text-faint">
+                          Termin: {formatDeadline(task.deadline)}
+                        </p>
+                      )}
+                      {task.kind === "manual" && task.createdAt && (
+                        <p className="mt-0.5 text-xs text-faint">
+                          Utworzono: {formatDeadline(task.createdAt)}
+                        </p>
+                      )}
+                      {task.kind === "manual" && task.description && (
+                        <p className="mt-2 whitespace-pre-wrap text-sm text-ink">
+                          {task.description}
+                        </p>
+                      )}
+                    </div>
                     {(task.linkPanel || (task.kind === "manual" && !editing)) && (
-                      <div className="mt-2 flex items-center justify-end gap-1">
+                      <div className="flex shrink-0 items-center gap-1 pt-0.5">
                         {task.linkPanel && (
                           <button
                             type="button"
                             onClick={() => onGoToPanel?.(task.linkPanel!)}
-                            aria-label="Przejdź do panelu"
-                            title="Przejdź do panelu"
-                            className="no-press-scale rounded-md p-1.5 text-faint hover:bg-surface hover:text-accent"
+                            className="no-press-scale rounded-md px-2 py-1 text-xs font-medium text-accent hover:bg-surface hover:text-accent-deep"
                           >
-                            <LinkIcon />
+                            Przejdź do panelu
                           </button>
                         )}
                         {task.kind === "manual" && !editing && (
@@ -663,15 +648,17 @@ export function TasksPanel({
                         )}
                       </div>
                     )}
-                    {task.kind === "manual" && editing && (
-                      <EditTaskForm
-                        key={task.key}
-                        task={task}
-                        updateAction={updateAction}
-                        updating={updating}
-                        onCancel={() => setEditing(false)}
-                      />
-                    )}
+                  </div>
+                )}
+                {task.kind === "manual" && editing && (
+                  <div className="border-t border-input-line/60 px-3 pb-3 pt-2">
+                    <EditTaskForm
+                      key={task.key}
+                      task={task}
+                      updateAction={updateAction}
+                      updating={updating}
+                      onCancel={() => setEditing(false)}
+                    />
                   </div>
                 )}
               </li>
