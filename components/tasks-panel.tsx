@@ -113,11 +113,25 @@ function CheckIcon() {
   );
 }
 
-function ArrowIcon() {
+function PencilIcon() {
   return (
-    <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4" aria-hidden>
+    <svg viewBox="0 0 24 24" fill="none" className="h-3.5 w-3.5" aria-hidden>
       <path
-        d="M9 6l6 6-6 6"
+        d="M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function LinkIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className="h-3.5 w-3.5" aria-hidden>
+      <path
+        d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3"
         stroke="currentColor"
         strokeWidth="2"
         strokeLinecap="round"
@@ -573,6 +587,44 @@ export function TasksPanel({
                     </span>
                   )}
 
+                  {(task.linkPanel || task.kind === "manual") && (
+                    <span className="flex shrink-0 items-center gap-0.5">
+                      {task.linkPanel && (
+                        <button
+                          type="button"
+                          onClick={() => onGoToPanel?.(task.linkPanel!)}
+                          aria-label="Przejdź do panelu"
+                          title="Przejdź do panelu"
+                          className="no-press-scale rounded-md p-1.5 text-faint hover:bg-surface hover:text-accent"
+                        >
+                          <LinkIcon />
+                        </button>
+                      )}
+                      {task.kind === "manual" && !editing && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setEditing(true)}
+                            aria-label="Edytuj zadanie"
+                            title="Edytuj"
+                            className="no-press-scale rounded-md p-1.5 text-faint hover:bg-surface hover:text-ink"
+                          >
+                            <PencilIcon />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => confirmDelete(task)}
+                            aria-label="Usuń zadanie"
+                            title="Usuń"
+                            className="no-press-scale rounded-md p-1.5 text-faint hover:bg-surface hover:text-danger"
+                          >
+                            <TrashIcon />
+                          </button>
+                        </>
+                      )}
+                    </span>
+                  )}
+
                   <button
                     type="button"
                     onClick={() => toggleExpand(task.key)}
@@ -611,33 +663,6 @@ export function TasksPanel({
                       <p className="mt-2 whitespace-pre-wrap text-sm text-ink">
                         {task.description}
                       </p>
-                    )}
-                    {task.linkPanel && (
-                      <button
-                        type="button"
-                        onClick={() => onGoToPanel?.(task.linkPanel!)}
-                        className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-accent hover:text-accent-deep"
-                      >
-                        Przejdź do panelu <ArrowIcon />
-                      </button>
-                    )}
-                    {task.kind === "manual" && !editing && (
-                      <div className="mt-2 flex items-center gap-4">
-                        <button
-                          type="button"
-                          onClick={() => setEditing(true)}
-                          className="text-sm font-medium text-accent hover:text-accent-deep"
-                        >
-                          Edytuj
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => confirmDelete(task)}
-                          className="inline-flex items-center gap-1 text-sm font-medium text-danger hover:text-danger/80"
-                        >
-                          <TrashIcon /> Usuń
-                        </button>
-                      </div>
                     )}
                     {task.kind === "manual" && editing && (
                       <EditTaskForm
