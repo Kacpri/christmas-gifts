@@ -68,6 +68,18 @@ import { createClient } from "@/lib/supabase/client";
 import { usePhotoAttachment } from "@/lib/use-photo-attachment";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { usePresence } from "@/lib/use-presence";
+import {
+  usePinnedChats,
+  useMutedChats,
+  useArchivedChats,
+  useHiddenDmPeers,
+} from "@/lib/use-chat-list-state";
+import {
+  ChatContextMenu,
+  useLongPress,
+  type ChatContextMenuState,
+  type ChatMenuAction,
+} from "@/components/chat-context-menu";
 
 export type Thread = {
   lotteryType: number;
@@ -880,6 +892,12 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
     empty
   );
   const [tagFilter, setTagFilter] = useState<"all" | Tag>("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const { set: pinnedSet, toggle: togglePinned, has: isPinned } = usePinnedChats();
+  const { set: mutedSet, toggle: toggleMuted, has: isMuted } = useMutedChats();
+  const { set: archivedSet, toggle: toggleArchived, has: isArchived } = useArchivedChats();
+  const { set: hiddenDmSet, add: hideDm, has: isHiddenDm } = useHiddenDmPeers();
+  const [ctxMenu, setCtxMenu] = useState<ChatContextMenuState | null>(null);
   const photo = usePhotoAttachment();
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerMode, setPickerMode] = useState<"dm" | "anon" | "group">(
@@ -1272,6 +1290,12 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
   ]);
 
   const filteredItems = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (q) {
+      return listItems.filter((item) =>
+        item.name.toLowerCase().includes(q)
+      );
+    }
     if (tagFilter === "all") return listItems;
     return listItems.filter((item) => {
       if (tagFilter === "anonimowy") {
@@ -1283,7 +1307,99 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
       }
       return item.tag === tagFilter;
     });
-  }, [listItems, tagFilter, me]);
+  }, [listItems, tagFilter, me, searchQuery]);
+
+  const buildMenuItems = useCallback(
+    (item: ListItem): { action: ChatMenuAction; label: string; destructive?: boolean }[] => {
+      const items: { action: ChatMenuAction; label: string; destructive?: boolean }[] = [];
+      if (isArchived(item.key)) {
+        items.push({ action: "restore", label: "Przywróć" });
+        if (item.kind === "dm") {
+          items.push({ action: "delete", label: "Usuń", destructive: true });
+        }
+        return items;
+      }
+      items.push({
+        action: isPinned(item.key) ? "unpin" : "pin",
+        label: isPinned(item.key) ? "Odepnij" : "Przypnij",
+      });
+      items.push({
+        action: isMuted(item.key) ? "unmute" : "mute",
+        label: isMuted(item.key) ? "Włącz powiadomienia" : "Wycisz",
+      });
+      items.push({ action: "archive", label: "Zarchiwizuj" });
+      if (item.kind === "dm") {
+        items.push({ action: "delete", label: "Usuń czat", destructive: true });
+      } else if (item.kind === "group") {
+        items.push({ action: "leave-group", label: "Odejść z grupy", destructive: true });
+      }
+      return items;
+    },
+    [isArchived, isPinned, isMuted]
+  );
+
+  const openCtxMenu = useCallback(
+    (item: ListItem, position: { x: number; y: number } | null) => {
+      setCtxMenu({
+        key: item.key,
+        name: item.name,
+        items: buildMenuItems(item),
+        position,
+      });
+    },
+    [buildMenuItems]
+  );
+
+  const handleCtxAction = useCallback(
+    (action: ChatMenuAction) => {
+      if (!ctxMenu) return;
+      const item = listItems.find((x) => x.key === ctxMenu.key);
+      setCtxMenu(null);
+      if (!item) return;
+      switch (action) {
+        case "pin":
+          togglePinned(item.key);
+          break;
+        case "unpin":
+          togglePinned(item.key);
+          break;
+        case "mute":
+          toggleMuted(item.key);
+          break;
+        case "unmute":
+          toggleMuted(item.key);
+          break;
+        case "archive":
+          toggleArchived(item.key);
+          if (isPinned(item.key)) togglePinned(item.key);
+          break;
+        case "restore":
+          toggleArchived(item.key);
+          break;
+        case "delete":
+          if (item.kind === "dm" && item.peerId) {
+            hideDm(item.peerId);
+            if (selectedKey === item.key) setSelectedKey(null);
+          }
+          break;
+        case "leave-group":
+          if (item.groupId) {
+            const supabase = createClient();
+            supabase.from("group_chat_members").delete().eq("group_chat_id", item.groupId).eq("user_id", me);
+            if (selectedKey === item.key) setSelectedKey(null);
+          }
+          break;
+        case "delete-group":
+          if (item.groupId) {
+            const supabase = createClient();
+            supabase.from("group_chats").delete().eq("id", item.groupId);
+            if (selectedKey === item.key) setSelectedKey(null);
+          }
+          break;
+      }
+    },
+    [ctxMenu, listItems, togglePinned, toggleMuted, toggleArchived, isPinned, hideDm, selectedKey, setSelectedKey, me]
+  );
 
   const updateListFade = useCallback(() => {
     const el = listRef.current;
@@ -4094,6 +4210,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
           }`}
         >
           <div className="relative flex min-h-0 flex-1 flex-col gap-3 overflow-hidden">
+          {!searchQuery && (
           <div className="relative">
             <div
               ref={chipsRef}
@@ -4135,6 +4252,16 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
               className={`pointer-events-none absolute inset-y-0 right-0 w-6 bg-gradient-to-l from-surface to-transparent transition-opacity duration-200 ${chipsFade.right ? "opacity-100" : "opacity-0"}`}
             />
           </div>
+          )}
+          <div className="relative">
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Szukaj czatu…"
+              className="w-full rounded-xl border border-input-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-faint focus:outline-none focus:ring-2 focus:ring-accent/30"
+            />
+          </div>
           <div className="relative min-h-0 flex-1">
             <div
               ref={listRef}
@@ -4148,7 +4275,157 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
                   : "Brak czatów z tym tagiem."}
               </p>
             )}
-            {visibleListItems.map((item) => (
+            {(() => {
+              const pinned = visibleListItems.filter((i) => isPinned(i.key));
+              const rest = visibleListItems.filter((i) => !isPinned(i.key));
+              return (
+                <>
+                  {pinned.length > 0 && (
+                    <>
+                      <p className="px-1 pt-1 text-xs font-semibold text-muted">
+                        Przypięte
+                      </p>
+                      {pinned.map((item) => (
+                        <button
+                          key={item.key}
+                          type="button"
+                          onClick={() =>
+                            item.kind === "dm"
+                              ? openDm(item.peerId!)
+                              : item.kind === "anon"
+                                ? openAnon(item.conversationId!)
+                                : item.kind === "child"
+                                  ? openChild(item.conversationId!)
+                                  : item.kind === "zrutka"
+                                    ? openZrutka(item.zrutkaId!)
+                                    : item.kind === "group"
+                                      ? openGroup(item.groupId!)
+                                      : openLottery(
+                                          threads.find((x) => ltKey(x) === item.key)!
+                                        )
+                          }
+                          onContextMenu={(e) => {
+                            e.preventDefault();
+                            openCtxMenu(item, { x: e.clientX, y: e.clientY });
+                          }}
+                          aria-current={selectedKey === item.key}
+                          className={`flex h-16 w-full shrink-0 items-center gap-2.5 rounded-[14px] border px-3.5 text-left transition-colors ${
+                            selectedKey === item.key
+                              ? "border-[#b9d4c1] bg-[#e3efe7] shadow-[inset_3px_0_0_#14532d] dark:border-line dark:bg-sage-100 dark:shadow-[inset_3px_0_0_var(--color-accent)]"
+                              : "border-[#dfe9e2] bg-surface hover:bg-sage-50 dark:border-line"
+                          }`}
+                        >
+                          {item.kind === "zrutka" ? (
+                            <ZrutkaAvatar size={44} />
+                          ) : item.kind === "group" ? (
+                            <GroupAvatar size={44} />
+                          ) : item.kind === "dm" ||
+                            item.kind === "anon" ||
+                            item.kind === "child" ? (
+                            <Avatar
+                              name={item.name}
+                              src={item.avatarUrl ?? null}
+                              size={44}
+                              online={item.online ?? false}
+                            />
+                          ) : (
+                            <LotteryAvatar
+                              mystery={item.draweeId === me && item.drawerId !== me}
+                              tag={item.tag ?? "z listy"}
+                              size={44}
+                            />
+                          )}
+                          <span className="flex min-w-0 flex-1 flex-col">
+                            <span className="flex items-center gap-1.5 leading-5">
+                              <span
+                                className={`min-w-0 truncate text-base text-ink ${
+                                  item.unread > 0
+                                    ? "font-bold"
+                                    : selectedKey === item.key
+                                      ? "font-semibold"
+                                      : "font-medium"
+                                }`}
+                              >
+                                {item.name}
+                              </span>
+                              <span className="flex shrink-0 items-center gap-0.5">
+                                {((item.kind === "child" && item.isAnon) ||
+                                  (item.kind === "lottery" && item.drawerId === me)) && (
+                                  <AnonBadge iconOnly />
+                                )}
+                                {item.tag ? <TagPill tag={item.tag} iconOnly /> : null}
+                                {isPinned(item.key) && (
+                                  <svg viewBox="0 0 24 24" fill="none" className="h-3.5 w-3.5 text-muted" aria-hidden>
+                                    <path d="M12 17v5M9 10.76V7a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3.76a2 2 0 0 0 .59 1.42l1.7 1.7A1 1 0 0 1 16.6 15H7.4a1 1 0 0 1-.7-1.7l1.7-1.7A2 2 0 0 0 9 10.76Z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+                                  </svg>
+                                )}
+                                {isMuted(item.key) && (
+                                  <svg viewBox="0 0 24 24" fill="none" className="h-3.5 w-3.5 text-muted" aria-hidden>
+                                    <path d="M13.73 21a2 2 0 0 1-3.46 0M18.63 13A17.89 17.89 0 0 1 18 8M6.26 6.26A5.86 5.86 0 0 0 6 8c0 7-3 9-3 9h14M18 8a6 6 0 0 0-9.33-5M1 1l22 22" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+                                  </svg>
+                                )}
+                              </span>
+                              {item.last && (
+                                <span
+                                  suppressHydrationWarning
+                                  className="ml-auto shrink-0 text-xs tabular-nums text-[#4a5c50] dark:text-muted"
+                                >
+                                  {listTimeOf(item.last.createdAt)}
+                                </span>
+                              )}
+                            </span>
+                            <span className="mt-1 flex min-h-6 items-center gap-2">
+                              {draftsReady && loadDraft(me, item.key) ? (
+                                <span className="min-w-0 flex-1 truncate text-sm text-[#4a5c50] dark:text-muted">
+                                  <span className="text-amber-700 dark:text-amber-400">
+                                    Wersja robocza:{" "}
+                                  </span>
+                                  {loadDraft(me, item.key)}
+                                </span>
+                              ) : item.last ? (
+                                <span
+                                  className={`min-w-0 flex-1 truncate text-sm ${
+                                    item.last.deleted
+                                      ? "italic text-faint"
+                                      : item.unread > 0
+                                        ? "font-semibold text-[#4a5c50] dark:text-muted"
+                                        : "text-[#4a5c50] dark:text-muted"
+                                  }`}
+                                >
+                                  {item.last.deleted
+                                    ? "Wiadomość usunięta"
+                                    : `${item.last.senderId === me ? "Ty: " : ""}${
+                                        item.last.text ||
+                                        (item.last.imageUrl ? "Zdjęcie" : "")
+                                      }`}
+                                </span>
+                              ) : (
+                                <span className="min-w-0 flex-1 truncate text-sm italic text-faint">
+                                  Brak wiadomości
+                                </span>
+                              )}
+                              {item.unread > 0 && (
+                                <span
+                                  aria-label={`${item.unread} ${plural(item.unread, [
+                                    "nieprzeczytana wiadomość",
+                                    "nieprzeczytane wiadomości",
+                                    "nieprzeczytanych wiadomości",
+                                  ])}`}
+                                  className="inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-[#14532d] px-1.5 text-xs font-bold text-white dark:bg-accent"
+                                >
+                                  {item.unread}
+                                </span>
+                              )}
+                            </span>
+                          </span>
+                        </button>
+                      ))}
+                      {rest.length > 0 && (
+                        <div className="mx-1 my-1 border-t border-input-line/60" />
+                      )}
+                    </>
+                  )}
+                  {rest.map((item) => (
               <button
                 key={item.key}
                 type="button"
@@ -4167,6 +4444,10 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
                                 threads.find((x) => ltKey(x) === item.key)!
                               )
                 }
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  openCtxMenu(item, { x: e.clientX, y: e.clientY });
+                }}
                 aria-current={selectedKey === item.key}
                 className={`flex h-16 w-full shrink-0 items-center gap-2.5 rounded-[14px] border px-3.5 text-left transition-colors ${
                   selectedKey === item.key
@@ -4215,6 +4496,16 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
                         <AnonBadge iconOnly />
                       )}
                       {item.tag ? <TagPill tag={item.tag} iconOnly /> : null}
+                      {isPinned(item.key) && (
+                        <svg viewBox="0 0 24 24" fill="none" className="h-3.5 w-3.5 text-muted" aria-hidden>
+                          <path d="M12 17v5M9 10.76V7a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3.76a2 2 0 0 0 .59 1.42l1.7 1.7A1 1 0 0 1 16.6 15H7.4a1 1 0 0 1-.7-1.7l1.7-1.7A2 2 0 0 0 9 10.76Z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+                        </svg>
+                      )}
+                      {isMuted(item.key) && (
+                        <svg viewBox="0 0 24 24" fill="none" className="h-3.5 w-3.5 text-muted" aria-hidden>
+                          <path d="M13.73 21a2 2 0 0 1-3.46 0M18.63 13A17.89 17.89 0 0 1 18 8M6.26 6.26A5.86 5.86 0 0 0 6 8c0 7-3 9-3 9h14M18 8a6 6 0 0 0-9.33-5M1 1l22 22" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+                        </svg>
+                      )}
                     </span>
                     {item.last && (
                       <span
@@ -4271,6 +4562,9 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
                 </span>
               </button>
             ))}
+                </>
+              );
+            })()}
             </div>
             {listFade.top && (
               <div
@@ -5095,6 +5389,11 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
         </Presence>
       )}
       <ConfirmDialog state={topConfirm} onClose={() => setTopConfirm(null)} />
+      <ChatContextMenu
+        state={ctxMenu}
+        onSelect={handleCtxAction}
+        onClose={() => setCtxMenu(null)}
+      />
       {copyToast && (
         <div className="pointer-events-none absolute bottom-4 left-1/2 z-[80] -translate-x-1/2 rounded-full bg-ink px-3.5 py-1.5 text-sm font-medium text-surface shadow-lg">
           Skopiowano
