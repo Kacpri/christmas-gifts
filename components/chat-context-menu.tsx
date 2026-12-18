@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 export type ChatMenuAction =
   | "pin"
@@ -121,7 +122,7 @@ export function ChatContextMenu({
   if (!state) return null;
 
   if (!isDesktop.current) {
-    return (
+    return createPortal(
       <div
         className={`fixed inset-0 z-[80] flex items-end transition-opacity duration-200 ${
           visible ? "opacity-100" : "opacity-0"
@@ -171,14 +172,15 @@ export function ChatContextMenu({
             Anuluj
           </button>
         </div>
-      </div>
+      </div>,
+      document.body
     );
   }
 
   const x = state.position?.x ?? 0;
   const y = state.position?.y ?? 0;
 
-  return (
+  return createPortal(
     <div
       ref={popoverRef}
       className={`fixed z-[80] min-w-[190px] rounded-xl border border-line bg-surface p-1 shadow-lg transition-opacity duration-100 ${
@@ -204,6 +206,7 @@ export function ChatContextMenu({
           {item.label}
         </button>
       ))}
-    </div>
+    </div>,
+    document.body
   );
 }
