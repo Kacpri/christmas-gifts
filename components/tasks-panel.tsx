@@ -397,7 +397,11 @@ export function TasksPanel({
     const t = e.touches[0];
     const dx = t.clientX - touchStart.current.x;
     const dy = t.clientY - touchStart.current.y;
-    if (Math.abs(dx) > Math.abs(dy) && dx < -10) {
+    if (Math.abs(dx) <= Math.abs(dy)) return;
+    if (openKey === key) {
+      const delta = Math.max(-64, Math.min(0, -64 + dx));
+      setSwipe({ key, delta });
+    } else if (dx < -10) {
       const clamped = Math.max(-80, dx);
       setSwipe({ key, delta: clamped });
     }
@@ -405,11 +409,11 @@ export function TasksPanel({
 
   function handleTouchEnd(key: string) {
     if (swipe?.key === key) {
-      if (swipe.delta < -40) {
+      if (openKey === key) {
+        if (swipe.delta > -32) setOpenKey(null);
+      } else if (swipe.delta < -40) {
         setOpenKey(key);
         swipedRef.current = true;
-      } else {
-        setOpenKey(null);
       }
     }
     touchStart.current = null;
@@ -457,7 +461,12 @@ export function TasksPanel({
               !!task.deadline && !done && new Date(task.deadline) < new Date();
             const isExpanded = expandedKey === task.key;
             return (
-              <li key={task.key} className="overflow-hidden rounded-[10px] bg-mist">
+              <li
+                key={task.key}
+                className={`overflow-hidden rounded-[10px] bg-mist ${
+                  openKey === task.key ? "relative z-10" : ""
+                }`}
+              >
                 <div className="relative">
                   {task.kind === "manual" && (
                     <button
@@ -476,10 +485,10 @@ export function TasksPanel({
                     className="relative flex items-center gap-2.5 bg-mist px-3 py-2.5"
                     style={{
                       transform:
-                        openKey === task.key
-                          ? "translateX(-64px)"
-                          : swipe?.key === task.key
-                            ? `translateX(${swipe.delta}px)`
+                        swipe?.key === task.key
+                          ? `translateX(${swipe.delta}px)`
+                          : openKey === task.key
+                            ? "translateX(-64px)"
                             : undefined,
                     }}
                     onTouchStart={
@@ -733,6 +742,10 @@ export function TasksPanel({
 
       {actionError && (
         <p className="mt-3 text-sm font-medium text-danger">{actionError}</p>
+      )}
+
+      {openKey && (
+        <div className="fixed inset-0 z-5" onClick={() => setOpenKey(null)} />
       )}
 
       {contextMenu && (
