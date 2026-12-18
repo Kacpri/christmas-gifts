@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useActionState } from "react";
+import { useEffect, useRef, useState, useActionState } from "react";
 
 import {
   addTask,
@@ -200,22 +200,16 @@ function EditTaskForm({
   task,
   updateAction,
   updating,
+  onCancel,
 }: {
   task: Task;
   updateAction: (fd: FormData) => void;
   updating: boolean;
+  onCancel: () => void;
 }) {
-  const [editing, setEditing] = useState(false);
   const [text, setText] = useState(task.label);
   const [deadline, setDeadline] = useState(toDatetimeLocal(task.deadline));
   const [description, setDescription] = useState(task.description ?? "");
-
-  function openEdit() {
-    setText(task.label);
-    setDeadline(toDatetimeLocal(task.deadline));
-    setDescription(task.description ?? "");
-    setEditing(true);
-  }
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -225,19 +219,7 @@ function EditTaskForm({
     fd.set("description", description);
     if (deadline) fd.set("deadline", deadline);
     updateAction(fd);
-    setEditing(false);
-  }
-
-  if (!editing) {
-    return (
-      <button
-        type="button"
-        onClick={openEdit}
-        className="mt-2 text-sm font-medium text-accent hover:text-accent-deep"
-      >
-        Edytuj
-      </button>
-    );
+    onCancel();
   }
 
   return (
@@ -273,7 +255,7 @@ function EditTaskForm({
         </button>
         <button
           type="button"
-          onClick={() => setEditing(false)}
+          onClick={onCancel}
           className="rounded-lg px-3 py-1.5 text-sm text-muted hover:bg-surface"
         >
           Anuluj
@@ -304,7 +286,17 @@ export function TasksPanel({
   const [addDeadline, setAddDeadline] = useState("");
   const [addDescription, setAddDescription] = useState("");
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
   const [doneOverrides, setDoneOverrides] = useState<Record<string, boolean>>({});
+  const [swipe, setSwipe] = useState<{ key: string; delta: number } | null>(null);
+  const [contextMenu, setContextMenu] = useState<{
+    x: number;
+    y: number;
+    task: Task;
+  } | null>(null);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const swipeDeltaRef = useRef(0);
+  const swipedRef = useRef(false);
 
   // Serwer jest autorytatywny: override trzymamy tylko dopóki serwer go nie potwierdzi
   useEffect(() => {
@@ -349,6 +341,7 @@ export function TasksPanel({
 
   function toggleExpand(key: string) {
     setExpandedKey((prev) => (prev === key ? null : key));
+    setEditing(false);
   }
 
   function confirmReady() {
@@ -392,6 +385,51 @@ export function TasksPanel({
     giftAction(fd);
   }
 
+  function handleTouchStart(e: React.TouchEvent) {
+    const t = e.touches[0];
+    touchStart.current = { x: t.clientX, y: t.clientY };
+  }
+
+  function handleTouchMove(e: React.TouchEvent, key: string) {
+    if (!touchStart.current) return;
+    const t = e.touches[0];
+    const dx = t.clientX - touchStart.current.x;
+    const dy = t.clientY - touchStart.current.y;
+    if (Math.abs(dx) > Math.abs(dy) && dx < -10) {
+      const clamped = Math.max(-120, dx);
+      swipeDeltaRef.current = clamped;
+      setSwipe({ key, delta: clamped });
+    }
+  }
+
+  function handleTouchEnd(key: string) {
+    if (swipeDeltaRef.current < -80) {
+      const task = tasks.tasks.find((t) => t.key === key);
+      if (task) {
+        swipedRef.current = true;
+        confirmDelete(task);
+      }
+    }
+    swipeDeltaRef.current = 0;
+    touchStart.current = null;
+    setSwipe(null);
+  }
+
+  function handleContextMenu(e: React.MouseEvent, task: Task) {
+    if (task.kind !== "manual") return;
+    e.preventDefault();
+    setContextMenu({ x: e.clientX, y: e.clientY, task });
+  }
+
+  useEffect(() => {
+    if (!contextMenu) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setContextMenu(null);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [contextMenu]);
+
   const actionError =
     addState.error ??
     deleteState.error ??
@@ -419,7 +457,32 @@ export function TasksPanel({
             const isExpanded = expandedKey === task.key;
             return (
               <li key={task.key} className="overflow-hidden rounded-[10px] bg-mist">
-                <div className="flex items-center gap-2.5 px-3 py-2.5">
+                <div
+                  className="flex items-center gap-2.5 px-3 py-2.5"
+                  style={
+                    swipe?.key === task.key
+                      ? { transform: `translateX(${swipe.delta}px)` }
+                      : undefined
+                  }
+                  onTouchStart={
+                    task.kind === "manual" ? handleTouchStart : undefined
+                  }
+                  onTouchMove={
+                    task.kind === "manual"
+                      ? (e) => handleTouchMove(e, task.key)
+                      : undefined
+                  }
+                  onTouchEnd={
+                    task.kind === "manual"
+                      ? () => handleTouchEnd(task.key)
+                      : undefined
+                  }
+                  onContextMenu={
+                    task.kind === "manual"
+                      ? (e) => handleContextMenu(e, task)
+                      : undefined
+                  }
+                >
                   {task.kind === "auto" && (
                     <CheckSquare checked={done} interactive={false} label={task.label} />
                   )}
@@ -456,18 +519,29 @@ export function TasksPanel({
                     role="button"
                     tabIndex={0}
                     aria-expanded={isExpanded}
-                    onClick={() => toggleExpand(task.key)}
+                    title={task.label}
+                    onClick={() => {
+                      if (swipedRef.current) {
+                        swipedRef.current = false;
+                        return;
+                      }
+                      toggleExpand(task.key);
+                    }}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" || e.key === " ") {
                         e.preventDefault();
                         toggleExpand(task.key);
                       }
                     }}
-                    className={`min-w-0 flex-1 cursor-pointer truncate text-sm ${
-                      done ? "text-faint line-through" : "text-ink"
-                    }`}
+                    className="min-w-0 flex-1 cursor-pointer"
                   >
-                    {task.label}
+                    <span
+                      className={`line-clamp-2 text-sm ${
+                        done ? "text-faint line-through" : "text-ink"
+                      }`}
+                    >
+                      {task.label}
+                    </span>
                   </span>
 
                   {task.counter && (
@@ -488,28 +562,6 @@ export function TasksPanel({
                     </span>
                   )}
 
-                  {task.linkPanel && (
-                    <button
-                      type="button"
-                      onClick={() => onGoToPanel?.(task.linkPanel!)}
-                      aria-label="Przejdź do panelu"
-                      className="no-press-scale shrink-0 rounded-md p-1 text-faint hover:bg-surface hover:text-ink"
-                    >
-                      <ArrowIcon />
-                    </button>
-                  )}
-
-                  {task.kind === "manual" && (
-                    <button
-                      type="button"
-                      onClick={() => confirmDelete(task)}
-                      aria-label="Usuń zadanie"
-                      className="no-press-scale shrink-0 rounded-md p-1 text-faint hover:bg-surface hover:text-danger"
-                    >
-                      <TrashIcon />
-                    </button>
-                  )}
-
                   <button
                     type="button"
                     onClick={() => toggleExpand(task.key)}
@@ -527,8 +579,9 @@ export function TasksPanel({
 
                 {isExpanded && (
                   <div className="border-t border-input-line/60 px-3 pb-3 pt-2">
+                    <p className="text-sm font-medium text-ink">{task.label}</p>
                     {helpText(task) && (
-                      <p className="text-xs leading-relaxed text-muted">
+                      <p className="mt-1 text-xs leading-relaxed text-muted">
                         {helpText(task)}
                       </p>
                     )}
@@ -556,11 +609,31 @@ export function TasksPanel({
                         Przejdź do panelu <ArrowIcon />
                       </button>
                     )}
-                    {task.kind === "manual" && (
+                    {task.kind === "manual" && !editing && (
+                      <div className="mt-2 flex items-center gap-4">
+                        <button
+                          type="button"
+                          onClick={() => setEditing(true)}
+                          className="text-sm font-medium text-accent hover:text-accent-deep"
+                        >
+                          Edytuj
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => confirmDelete(task)}
+                          className="inline-flex items-center gap-1 text-sm font-medium text-danger hover:text-danger/80"
+                        >
+                          <TrashIcon /> Usuń
+                        </button>
+                      </div>
+                    )}
+                    {task.kind === "manual" && editing && (
                       <EditTaskForm
+                        key={task.key}
                         task={task}
                         updateAction={updateAction}
                         updating={updating}
+                        onCancel={() => setEditing(false)}
                       />
                     )}
                   </div>
@@ -635,6 +708,34 @@ export function TasksPanel({
 
       {actionError && (
         <p className="mt-3 text-sm font-medium text-danger">{actionError}</p>
+      )}
+
+      {contextMenu && (
+        <>
+          <div
+            className="fixed inset-0 z-40"
+            onClick={() => setContextMenu(null)}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              setContextMenu(null);
+            }}
+          />
+          <div
+            className="fixed z-50 min-w-32 rounded-lg border border-input-line bg-surface py-1 shadow-lg"
+            style={{ left: contextMenu.x, top: contextMenu.y }}
+          >
+            <button
+              type="button"
+              onClick={() => {
+                confirmDelete(contextMenu.task);
+                setContextMenu(null);
+              }}
+              className="flex w-full items-center gap-2 px-3 py-1.5 text-sm text-danger hover:bg-mist"
+            >
+              <TrashIcon /> Usuń
+            </button>
+          </div>
+        </>
       )}
 
       <ConfirmDialog state={confirm} onClose={() => setConfirm(null)} />
