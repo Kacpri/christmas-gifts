@@ -897,7 +897,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
     () => new Set()
   );
   const [anonNewPeers, setAnonNewPeers] = useState<Record<number, string>>({});
-  const [listFade, setListFade] = useState(false);
+  const [listFade, setListFade] = useState({ top: false, bottom: false });
   const [chipsFade, setChipsFade] = useState({ left: false, right: false });
   const [visibleCount, setVisibleCount] = useState(30);
   const isDesktop = useMediaQuery("(min-width: 768px)");
@@ -1227,8 +1227,10 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
     const el = listRef.current;
     if (!el) return;
     const canScroll = el.scrollHeight > el.clientHeight;
-    const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 4;
-    setListFade(canScroll && !atBottom);
+    setListFade({
+      top: canScroll && el.scrollTop > 4,
+      bottom: canScroll && el.scrollHeight - el.scrollTop - el.clientHeight > 4,
+    });
   }, []);
 
   useEffect(() => {
@@ -4199,7 +4201,13 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
               </button>
             ))}
             </div>
-            {listFade && (
+            {listFade.top && (
+              <div
+                aria-hidden
+                className="pointer-events-none absolute inset-x-0 top-0 h-6 bg-gradient-to-b from-surface to-transparent"
+              />
+            )}
+            {listFade.bottom && (
               <div
                 aria-hidden
                 className="pointer-events-none absolute inset-x-0 bottom-0 h-6 bg-gradient-to-t from-surface to-transparent"
