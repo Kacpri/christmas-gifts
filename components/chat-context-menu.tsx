@@ -26,6 +26,47 @@ export interface ChatContextMenuState {
   position: { x: number; y: number } | null;
 }
 
+function ActionIcon({ action }: { action: ChatMenuAction }) {
+  const cls = "h-4 w-4 shrink-0";
+  switch (action) {
+    case "pin":
+    case "unpin":
+      return (
+        <svg viewBox="0 0 24 24" fill="none" className={cls} aria-hidden>
+          <path d="M12 17v5M9 10.76V7a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3.76a2 2 0 0 0 .59 1.42l1.7 1.7A1 1 0 0 1 16.6 15H7.4a1 1 0 0 1-.7-1.7l1.7-1.7A2 2 0 0 0 9 10.76Z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+        </svg>
+      );
+    case "mute":
+    case "unmute":
+      return (
+        <svg viewBox="0 0 24 24" fill="none" className={cls} aria-hidden>
+          <path d="M13.73 21a2 2 0 0 1-3.46 0M18.63 13A17.89 17.89 0 0 1 18 8M6.26 6.26A5.86 5.86 0 0 0 6 8c0 7-3 9-3 9h14M18 8a6 6 0 0 0-9.33-5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+          {action === "mute" && <path d="M1 1l22 22" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>}
+        </svg>
+      );
+    case "archive":
+      return (
+        <svg viewBox="0 0 24 24" fill="none" className={cls} aria-hidden>
+          <path d="M21 8v13H3V8M1 3h22v5H1zM10 12h4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+        </svg>
+      );
+    case "restore":
+      return (
+        <svg viewBox="0 0 24 24" fill="none" className={cls} aria-hidden>
+          <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+        </svg>
+      );
+    case "delete":
+    case "leave-group":
+    case "delete-group":
+      return (
+        <svg viewBox="0 0 24 24" fill="none" className={cls} aria-hidden>
+          <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V5a2 2 0 012-2h2a2 2 0 012 2v2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+        </svg>
+      );
+  }
+}
+
 export function ChatContextMenu({
   state,
   onSelect,
@@ -36,7 +77,6 @@ export function ChatContextMenu({
   onClose: () => void;
 }) {
   const [visible, setVisible] = useState(false);
-  const sheetRef = useRef<HTMLDivElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
   const isDesktop = useRef(false);
 
@@ -80,9 +120,7 @@ export function ChatContextMenu({
 
   if (!state) return null;
 
-  const isMobile = !isDesktop.current;
-
-  if (isMobile) {
+  if (!isDesktop.current) {
     return (
       <div
         className={`fixed inset-0 z-[80] flex items-end transition-opacity duration-200 ${
@@ -97,7 +135,6 @@ export function ChatContextMenu({
           }}
         />
         <div
-          ref={sheetRef}
           className={`relative w-full rounded-t-2xl bg-surface p-4 shadow-lg transition-transform duration-200 ${
             visible ? "translate-y-0" : "translate-y-full"
           }`}
@@ -112,12 +149,13 @@ export function ChatContextMenu({
                 key={item.action}
                 type="button"
                 onClick={() => handleSelect(item.action)}
-                className={`rounded-xl px-4 py-3 text-left text-sm font-medium transition-colors ${
+                className={`flex items-center gap-3 rounded-xl px-4 py-3 text-left text-sm font-medium transition-colors ${
                   item.destructive
                     ? "text-danger hover:bg-danger/10"
                     : "text-ink hover:bg-mist"
                 }`}
               >
+                <ActionIcon action={item.action} />
                 {item.label}
               </button>
             ))}
@@ -137,16 +175,16 @@ export function ChatContextMenu({
     );
   }
 
+  const x = state.position?.x ?? 0;
+  const y = state.position?.y ?? 0;
+
   return (
     <div
       ref={popoverRef}
-      className={`fixed z-[80] min-w-[180px] rounded-xl border border-line bg-surface p-1 shadow-lg transition-opacity duration-150 ${
+      className={`fixed z-[80] min-w-[190px] rounded-xl border border-line bg-surface p-1 shadow-lg transition-opacity duration-100 ${
         visible ? "opacity-100" : "opacity-0"
       }`}
-      style={{
-        left: state.position?.x ?? 0,
-        top: state.position?.y ?? 0,
-      }}
+      style={{ left: x, top: y }}
     >
       <p className="px-3 py-1.5 text-xs font-semibold text-muted">
         {state.name}
@@ -156,48 +194,16 @@ export function ChatContextMenu({
           key={item.action}
           type="button"
           onClick={() => handleSelect(item.action)}
-          className={`block w-full rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors ${
+          className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors ${
             item.destructive
               ? "text-danger hover:bg-danger/10"
               : "text-ink hover:bg-mist"
           }`}
         >
+          <ActionIcon action={item.action} />
           {item.label}
         </button>
       ))}
     </div>
   );
-}
-
-export function useLongPress(onLongPress: () => void, ms = 500) {
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const firedRef = useRef(false);
-
-  const onPointerDown = useCallback(() => {
-    firedRef.current = false;
-    timerRef.current = setTimeout(() => {
-      firedRef.current = true;
-      onLongPress();
-    }, ms);
-  }, [onLongPress, ms]);
-
-  const onPointerUp = useCallback(() => {
-    if (timerRef.current) {
-      clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-  }, []);
-
-  const onPointerLeave = useCallback(() => {
-    if (timerRef.current) {
-      clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-  }, []);
-
-  const wasLongPress = useCallback(() => {
-    return firedRef.current;
-  }, []);
-
-  return { onPointerDown, onPointerUp, onPointerLeave, wasLongPress };
 }

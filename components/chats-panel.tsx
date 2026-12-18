@@ -76,7 +76,6 @@ import {
 } from "@/lib/use-chat-list-state";
 import {
   ChatContextMenu,
-  useLongPress,
   type ChatContextMenuState,
   type ChatMenuAction,
 } from "@/components/chat-context-menu";
