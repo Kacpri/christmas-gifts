@@ -841,11 +841,11 @@ export function PlaylistPanel({ playlist }: { playlist: PlaylistPanelData }) {
               {visibleTracks.map((track) => {
                 const canDelete = track.isMine || playlist.isOrganizer;
                 return (
-                  <li
+                    <li
                     key={track.id}
                     className="overflow-hidden rounded-[10px] bg-mist"
                   >
-                    <div className="relative">
+                    <div className="relative overflow-hidden">
                       {canDelete && (
                         <button
                           type="button"

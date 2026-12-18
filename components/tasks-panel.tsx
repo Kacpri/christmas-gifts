@@ -456,7 +456,7 @@ export function TasksPanel({
             const isExpanded = expandedKey === task.key;
             return (
               <li key={task.key} className="overflow-hidden rounded-[10px] bg-mist">
-                <div className="relative">
+                <div className="relative overflow-hidden">
                   {task.kind === "manual" && (
                     <button
                       type="button"
