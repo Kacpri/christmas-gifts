@@ -4219,10 +4219,10 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
         )}
 
         {(!useMobileLayout || selectedItem) && (
-        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col gap-3">
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col gap-1">
           {selectedItem ? (
             <>
-              <div className="flex items-center gap-2.5 px-1 py-1.5">
+              <div className="flex items-center gap-2.5 px-1 py-1">
                 {useMobileLayout && (
                   <button
                     type="button"
@@ -4432,7 +4432,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
                       });
                     }
                   }}
-                  className={`chat-scroll ${scrolled ? "" : "hide-bar"} ${atBottom ? "" : "chat-fade"} flex h-full min-h-0 flex-col overflow-y-auto overflow-x-hidden overscroll-contain rounded-[14px] bg-[#eef5f0] py-4 pr-2 dark:bg-sage-100`}
+                  className={`chat-scroll chat-msg-scroll ${scrolled ? "bar-visible" : ""} ${atBottom ? "" : "chat-fade"} flex h-full min-h-0 flex-col overflow-y-auto overflow-x-hidden overscroll-contain rounded-[14px] bg-[#eef5f0] py-4 pr-2 dark:bg-sage-100`}
                 >
                 <div className="mt-auto flex flex-col">
                   {hasOlder && (
