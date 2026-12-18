@@ -361,13 +361,17 @@ export async function saveName(
   formData: FormData
 ): Promise<ActionResult> {
   const { supabase, user } = await requireUser();
-  const name = String(formData.get("full_name") ?? "").trim();
-  if (!name || name.length > 100) {
-    return { ok: false, error: "Imię i nazwisko: 1–100 znaków." };
+  const firstName = String(formData.get("first_name") ?? "").trim();
+  const lastName = String(formData.get("last_name") ?? "").trim();
+  if (!firstName || firstName.length > 50) {
+    return { ok: false, error: "Imię: 1–50 znaków." };
+  }
+  if (lastName.length > 50) {
+    return { ok: false, error: "Nazwisko: maks. 50 znaków." };
   }
   const { data, error } = await supabase
     .from("profiles")
-    .update({ full_name: name })
+    .update({ first_name: firstName, last_name: lastName || null })
     .eq("id", user.id)
     .select("id");
   if (error) return { ok: false, error: error.message };
@@ -1278,14 +1282,18 @@ export async function setNameForUser(
   }
   const { supabase } = org;
   const id = String(formData.get("id") ?? "");
-  const name = String(formData.get("full_name") ?? "").trim();
+  const firstName = String(formData.get("first_name") ?? "").trim();
+  const lastName = String(formData.get("last_name") ?? "").trim();
   if (!id) return { ok: false, error: "Nieprawidłowy uczestnik." };
-  if (!name || name.length > 100) {
-    return { ok: false, error: "Imię i nazwisko: 1–100 znaków." };
+  if (!firstName || firstName.length > 50) {
+    return { ok: false, error: "Imię: 1–50 znaków." };
+  }
+  if (lastName.length > 50) {
+    return { ok: false, error: "Nazwisko: maks. 50 znaków." };
   }
   const { data, error } = await supabase
     .from("profiles")
-    .update({ full_name: name })
+    .update({ first_name: firstName, last_name: lastName || null })
     .eq("id", id)
     .select("id");
   if (error) return { ok: false, error: error.message };

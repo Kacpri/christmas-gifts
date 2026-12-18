@@ -19,17 +19,22 @@ import { AvatarCropDialog } from "@/components/avatar-crop-dialog";
 const empty: ActionResult = { ok: false };
 
 export function ProfileMenuSection({
-  fullName,
+  firstName,
+  lastName,
   hasUpload,
   tone = "dark",
 }: {
-  fullName: string;
+  firstName: string;
+  lastName: string;
   hasUpload: boolean;
   tone?: "dark" | "light";
 }) {
   const [open, setOpen] = useState(false);
   const [state, formAction, pending] = useActionState(saveName, empty);
-  const [nameValue, setNameValue] = useState(fullName);
+  const [firstNameValue, setFirstNameValue] = useState(firstName);
+  const [lastNameValue, setLastNameValue] = useState(lastName);
+  const nameChanged =
+    firstNameValue.trim() !== firstName || lastNameValue.trim() !== lastName;
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, startBusy] = useTransition();
   const [deleting, startDeleting] = useTransition();
@@ -145,17 +150,27 @@ export function ProfileMenuSection({
           )}
           <form action={formAction} className="flex flex-col gap-2">
             <input
-              name="full_name"
-              value={nameValue}
-              onChange={(e) => setNameValue(e.target.value)}
+              name="first_name"
+              value={firstNameValue}
+              onChange={(e) => setFirstNameValue(e.target.value)}
               required
-              maxLength={100}
-              aria-label="Imię i nazwisko"
+              maxLength={50}
+              aria-label="Imię"
+              placeholder="Imię"
+              className={inputCls}
+            />
+            <input
+              name="last_name"
+              value={lastNameValue}
+              onChange={(e) => setLastNameValue(e.target.value)}
+              maxLength={50}
+              aria-label="Nazwisko"
+              placeholder="Nazwisko (opcjonalnie)"
               className={inputCls}
             />
             <button
               type="submit"
-              disabled={pending || busy || nameValue.trim() === fullName}
+              disabled={pending || busy || !nameChanged}
               className={`inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium disabled:opacity-60 ${btnPrimary}`}
             >
               {pending ? "Zapisuję…" : "Zapisz"}

@@ -94,6 +94,8 @@ export function OrganizerPanel({
   participants: {
     id: string;
     full_name: string;
+    first_name: string;
+    last_name: string | null;
     is_ready: boolean;
     gift_ready: boolean;
     has_theme: boolean;
@@ -171,7 +173,8 @@ export function OrganizerPanel({
     useActionState(deleteErrorReport, empty);
   const [budgetSaved, setBudgetSaved] = useState(false);
   const [editingNameId, setEditingNameId] = useState<string | null>(null);
-  const [editNameValue, setEditNameValue] = useState("");
+  const [editFirstName, setEditFirstName] = useState("");
+  const [editLastName, setEditLastName] = useState("");
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const [menuParticipant, setMenuParticipant] = useState<
     (typeof participants)[number] | null
@@ -227,9 +230,10 @@ export function OrganizerPanel({
     if (nameState.ok) setEditingNameId(null);
   }, [nameState]);
 
-  function startEditName(p: { id: string; full_name: string }) {
+  function startEditName(p: { id: string; first_name: string; last_name: string | null }) {
     setEditingNameId(p.id);
-    setEditNameValue(p.full_name);
+    setEditFirstName(p.first_name);
+    setEditLastName(p.last_name ?? "");
   }
 
   function toggleReady(p: {
@@ -834,12 +838,22 @@ export function OrganizerPanel({
                   className="flex flex-col gap-2 sm:flex-row sm:items-center"
                 >
                   <input
-                    name="full_name"
-                    value={editNameValue}
-                    onChange={(e) => setEditNameValue(e.target.value)}
+                    name="first_name"
+                    value={editFirstName}
+                    onChange={(e) => setEditFirstName(e.target.value)}
                     required
-                    maxLength={100}
-                    aria-label={`Zmień nazwę: ${p.full_name}`}
+                    maxLength={50}
+                    placeholder="Imię"
+                    aria-label={`Imię: ${p.full_name}`}
+                    className="flex-1 rounded-lg border border-input-line bg-surface px-3 py-1.5 text-sm text-ink"
+                  />
+                  <input
+                    name="last_name"
+                    value={editLastName}
+                    onChange={(e) => setEditLastName(e.target.value)}
+                    maxLength={50}
+                    placeholder="Nazwisko (opcjonalnie)"
+                    aria-label={`Nazwisko: ${p.full_name}`}
                     className="flex-1 rounded-lg border border-input-line bg-surface px-3 py-1.5 text-sm text-ink"
                   />
                   <div className="flex items-center gap-2">

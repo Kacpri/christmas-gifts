@@ -7,7 +7,8 @@ import { createClient } from "@/lib/supabase/client";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
-  const [fullName, setFullName] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
   const [info, setInfo] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -51,8 +52,8 @@ export default function LoginPage() {
     e.preventDefault();
     setError(null);
     setInfo(null);
-    if (!email.trim() || !fullName.trim()) {
-      setError("Podaj adres e-mail i imię z nazwiskiem.");
+    if (!email.trim() || !firstName.trim()) {
+      setError("Podaj adres e-mail i imię.");
       return;
     }
     startTransition(async () => {
@@ -60,7 +61,10 @@ export default function LoginPage() {
       const { error: authError } = await supabase.auth.signInWithOtp({
         email: email.trim(),
         options: {
-          data: { full_name: fullName.trim() },
+          data: {
+            first_name: firstName.trim(),
+            last_name: lastName.trim() || null,
+          },
           emailRedirectTo: `${window.location.origin}/auth/callback`,
         },
       });
@@ -119,16 +123,32 @@ export default function LoginPage() {
         <form onSubmit={sendMagicLink} className="flex flex-col gap-3">
           <div className="flex flex-col gap-1.5">
             <label
-              htmlFor="login-name"
+              htmlFor="login-first-name"
               className="text-[13px] font-medium text-faint"
             >
-              Imię i nazwisko
+              Imię
             </label>
             <input
-              id="login-name"
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
+              id="login-first-name"
+              value={firstName}
+              onChange={(e) => setFirstName(e.target.value)}
               required
+              maxLength={50}
+              className="rounded-xl border border-input-line bg-input-bg px-3.5 py-2.5 text-sm text-ink"
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <label
+              htmlFor="login-last-name"
+              className="text-[13px] font-medium text-faint"
+            >
+              Nazwisko (opcjonalnie)
+            </label>
+            <input
+              id="login-last-name"
+              value={lastName}
+              onChange={(e) => setLastName(e.target.value)}
+              maxLength={50}
               className="rounded-xl border border-input-line bg-input-bg px-3.5 py-2.5 text-sm text-ink"
             />
           </div>

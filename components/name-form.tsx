@@ -20,16 +20,23 @@ import { AvatarCropDialog } from "@/components/avatar-crop-dialog";
 const empty: ActionResult = { ok: false };
 
 export function NameForm({
+  firstName,
+  lastName,
   fullName,
   avatarUrl,
   hasUpload,
 }: {
+  firstName: string;
+  lastName: string;
   fullName: string;
   avatarUrl: string | null;
   hasUpload: boolean;
 }) {
   const [state, formAction, pending] = useActionState(saveName, empty);
-  const [nameValue, setNameValue] = useState(fullName);
+  const [firstNameValue, setFirstNameValue] = useState(firstName);
+  const [lastNameValue, setLastNameValue] = useState(lastName);
+  const nameChanged =
+    firstNameValue.trim() !== firstName || lastNameValue.trim() !== lastName;
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, startBusy] = useTransition();
   const [deleting, startDeleting] = useTransition();
@@ -114,25 +121,41 @@ export function NameForm({
       <form action={formAction} className="mt-3 flex flex-col gap-3">
         <div className="flex flex-col gap-1.5">
           <label
-            htmlFor="name-form-input"
+            htmlFor="name-form-first"
             className="text-[13px] font-medium text-faint"
           >
-            Imię i nazwisko
+            Imię
           </label>
           <input
-            id="name-form-input"
-            name="full_name"
-            value={nameValue}
-            onChange={(e) => setNameValue(e.target.value)}
+            id="name-form-first"
+            name="first_name"
+            value={firstNameValue}
+            onChange={(e) => setFirstNameValue(e.target.value)}
             required
-            maxLength={100}
+            maxLength={50}
+            className="w-full rounded-xl border border-input-line bg-input-bg px-3.5 py-2.5 text-sm text-ink"
+          />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <label
+            htmlFor="name-form-last"
+            className="text-[13px] font-medium text-faint"
+          >
+            Nazwisko (opcjonalnie)
+          </label>
+          <input
+            id="name-form-last"
+            name="last_name"
+            value={lastNameValue}
+            onChange={(e) => setLastNameValue(e.target.value)}
+            maxLength={50}
             className="w-full rounded-xl border border-input-line bg-input-bg px-3.5 py-2.5 text-sm text-ink"
           />
         </div>
         <div className="flex items-center gap-3">
           <button
             type="submit"
-            disabled={pending || busy || nameValue.trim() === fullName}
+            disabled={pending || busy || !nameChanged}
             aria-live="polite"
             className="inline-flex min-w-[132px] items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent/90 disabled:bg-sage-150 disabled:text-accent-deep disabled:hover:bg-sage-150"
           >
@@ -141,7 +164,7 @@ export function NameForm({
                 <SpinnerIcon />
                 Zapisuję…
               </>
-            ) : nameValue.trim() === fullName && fullName.trim() !== "" ? (
+            ) : !nameChanged && (firstName.trim() !== "" || lastName.trim() !== "") ? (
               <>
                 <CheckIcon />
                 Zapisano

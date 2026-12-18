@@ -76,13 +76,13 @@ export default async function Home() {
     supabase
       .from("profiles")
       .select(
-        "id, full_name, is_organizer, is_ready, gift_ready, avatar_path, avatar_updated_at, oauth_avatar_url"
+        "id, full_name, first_name, last_name, is_organizer, is_ready, gift_ready, avatar_path, avatar_updated_at, oauth_avatar_url"
       )
       .eq("id", user.id)
       .maybeSingle(),
     supabase
       .from("profiles")
-      .select("id, full_name, is_ready, gift_ready, avatar_path, avatar_updated_at, oauth_avatar_url, last_seen_at")
+      .select("id, full_name, first_name, last_name, is_ready, gift_ready, avatar_path, avatar_updated_at, oauth_avatar_url, last_seen_at")
       .order("full_name"),
     supabase
       .from("wishes")
@@ -431,6 +431,8 @@ export default async function Home() {
   let lotteryParticipants: {
     id: string;
     full_name: string;
+    first_name: string;
+    last_name: string | null;
     is_ready: boolean;
     gift_ready: boolean;
     has_theme: boolean;
@@ -467,6 +469,8 @@ export default async function Home() {
     const status = (participants ?? []).map((p) => ({
       profile_id: p.id,
       full_name: p.full_name,
+      first_name: p.first_name,
+      last_name: p.last_name,
       is_ready: p.is_ready,
       gift_ready: p.gift_ready,
       in_lottery: lotteryActive ? (inLotteryById.get(p.id) ?? false) : true,
@@ -480,6 +484,8 @@ export default async function Home() {
       .map((p) => ({
         id: p.profile_id,
         full_name: p.full_name,
+        first_name: p.first_name,
+        last_name: p.last_name,
         is_ready: p.is_ready,
         gift_ready: p.gift_ready,
         has_theme: p.has_theme,
@@ -1189,6 +1195,8 @@ export default async function Home() {
     <Dashboard
       userName={profile?.full_name ?? ""}
       profile={{
+        firstName: profile?.first_name ?? "",
+        lastName: profile?.last_name ?? "",
         fullName: profile?.full_name ?? "",
         avatarUrl: avatarUrlOf(profile),
         hasUpload: Boolean(profile?.avatar_path),

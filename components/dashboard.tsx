@@ -1183,7 +1183,7 @@ export function Dashboard({
   organizer,
 }: {
   userName: string;
-  profile: { fullName: string; avatarUrl: string | null; hasUpload: boolean };
+  profile: { firstName: string; lastName: string; fullName: string; avatarUrl: string | null; hasUpload: boolean };
   gifts: GiftsData;
   chats: {
     me: string;
@@ -1221,6 +1221,8 @@ export function Dashboard({
     participants: {
       id: string;
       full_name: string;
+      first_name: string;
+      last_name: string | null;
       is_ready: boolean;
       gift_ready: boolean;
       has_theme: boolean;
@@ -2058,7 +2060,8 @@ export function Dashboard({
                 </span>
               </div>
               <ProfileMenuSection
-                fullName={profile.fullName}
+                firstName={profile.firstName}
+                lastName={profile.lastName}
                 hasUpload={profile.hasUpload}
                 tone="dark"
               />
@@ -2110,7 +2113,8 @@ export function Dashboard({
             <span className="truncate font-medium text-ink">{userName}</span>
           </div>
           <ProfileMenuSection
-            fullName={profile.fullName}
+            firstName={profile.firstName}
+            lastName={profile.lastName}
             hasUpload={profile.hasUpload}
             tone="light"
           />
