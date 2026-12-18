@@ -904,6 +904,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
   const useMobileLayout = !isDesktop;
   const boxRef = useRef<HTMLDivElement>(null);
   const [atBottom, setAtBottom] = useState(true);
+  const [scrolled, setScrolled] = useState(false);
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const [pinnedMsgId, setPinnedMsgId] = useState<number | null>(null);
   const [selectedMsgId, setSelectedMsgId] = useState<number | null>(null);
@@ -3058,6 +3059,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
     setPinnedMsgId(null);
     setSelectedMsgId(null);
     setEditSignal(null);
+    setScrolled(false);
     const el = boxRef.current;
     if (el) {
       const d = el.scrollHeight - el.scrollTop - el.clientHeight;
@@ -3066,6 +3068,18 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
         return prev === next ? prev : next;
       });
     }
+  }, [selectedKey]);
+
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el) return;
+    const onUserScroll = () => setScrolled(true);
+    el.addEventListener("wheel", onUserScroll, { passive: true });
+    el.addEventListener("touchmove", onUserScroll, { passive: true });
+    return () => {
+      el.removeEventListener("wheel", onUserScroll);
+      el.removeEventListener("touchmove", onUserScroll);
+    };
   }, [selectedKey]);
 
   useLayoutEffect(() => {
@@ -4410,7 +4424,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
                       });
                     }
                   }}
-                  className={`chat-scroll ${atBottom ? "" : "chat-fade"} flex h-full min-h-0 flex-col overflow-y-auto overflow-x-hidden overscroll-contain rounded-[14px] bg-[#eef5f0] px-3 py-4 dark:bg-sage-100`}
+                  className={`chat-scroll ${scrolled ? "" : "hide-bar"} ${atBottom ? "" : "chat-fade"} flex h-full min-h-0 flex-col overflow-y-auto overflow-x-hidden overscroll-contain rounded-[14px] bg-[#eef5f0] px-3 py-4 dark:bg-sage-100`}
                 >
                 <div className="mt-auto flex flex-col">
                   {hasOlder && (

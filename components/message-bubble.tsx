@@ -333,11 +333,9 @@ function MessageBubbleBase({
       }}
       aria-label="Dodaj reakcję"
       title="Dodaj reakcję"
-      className="inline-flex shrink-0 items-center justify-center gap-1 rounded-full border border-[var(--chat-chip-border)] bg-[var(--chat-chip-bg)] px-2 py-0.5 text-[13px] leading-5 text-[var(--chat-chip-ink)] transition-colors hover:text-ink"
+      className="grid h-[26px] w-[26px] shrink-0 place-items-center rounded-full bg-[var(--chat-chip-ink)] text-[var(--chat-chip-bg)] transition-opacity hover:opacity-85"
     >
-      <span className="flex h-5 items-center" aria-hidden>
-        <SmileyPlusIcon />
-      </span>
+      <PlusIcon />
     </button>
   ) : null;
 
@@ -974,7 +972,7 @@ function SmileyIcon() {
   );
 }
 
-function SmileyPlusIcon() {
+function PlusIcon() {
   return (
     <svg
       width="14"
@@ -982,17 +980,13 @@ function SmileyPlusIcon() {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2"
+      strokeWidth="2.5"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden
     >
-      <circle cx="12" cy="12" r="10" />
-      <path d="M8 14s1.5 2 4 2 4-2 4-2" />
-      <line x1="9" x2="9.01" y1="9" y2="9" />
-      <line x1="15" x2="15.01" y1="9" y2="9" />
-      <path d="M19 5v6" />
-      <path d="M16 8h6" />
+      <path d="M12 5v14" />
+      <path d="M5 12h14" />
     </svg>
   );
 }

@@ -181,6 +181,14 @@ html.theme-switching *::after {
   scrollbar-color: var(--chat-scrollbar) transparent;
 }
 
+.chat-scroll.hide-bar {
+  scrollbar-width: none;
+}
+
+.chat-scroll.hide-bar::-webkit-scrollbar {
+  display: none;
+}
+
 .chat-fade {
   mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
@@ -189,7 +197,7 @@ html.theme-switching *::after {
 .reactions {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px;
   margin-top: -8px;
   position: relative;
   z-index: 10;
