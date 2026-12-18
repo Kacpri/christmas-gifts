@@ -286,6 +286,7 @@ export default async function Home() {
       : null;
 
   const nameById = new Map((participants ?? []).map((p) => [p.id, p.full_name]));
+  const firstNameById = new Map((participants ?? []).map((p) => [p.id, p.first_name]));
   const avatarBase = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/avatars`;
   const wishImageBase = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/wish-images`;
   const avatarUrlOf = (
@@ -1106,7 +1107,7 @@ export default async function Home() {
       if (listAssignment && listGift) {
         taskList.push({
           key: "gift-list",
-          label: `Kup prezent z listy (dla ${declineName(listGift.person, "gen")})`,
+          label: `Kup prezent z listy (dla ${declineName(firstNameById.get(listAssignment.drawee_id) ?? listGift.person, "gen")})`,
           done: listAssignment.gift_done,
           kind: "gift",
           group: 0,
@@ -1118,7 +1119,7 @@ export default async function Home() {
       if (themeAssignment && themeGift) {
         taskList.push({
           key: "gift-theme",
-          label: `Kup prezent tematyczny (dla ${declineName(themeGift.person, "gen")})`,
+          label: `Kup prezent tematyczny (dla ${declineName(firstNameById.get(themeAssignment.drawee_id) ?? themeGift.person, "gen")})`,
           done: themeAssignment.gift_done,
           kind: "gift",
           group: 0,

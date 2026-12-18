@@ -433,7 +433,7 @@ export function GroupChatSection({
           <div
             ref={boxRef}
             className={`chat-scroll chat-fade relative z-1 flex flex-col px-3 py-4 ${
-              isDesktop ? "h-full overflow-y-auto" : ""
+              isDesktop ? "h-full overflow-y-auto overflow-x-hidden" : ""
             }`}
           >
           {hasOlder && (

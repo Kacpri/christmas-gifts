@@ -4052,7 +4052,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
             <div
               ref={listRef}
               onScroll={updateListFade}
-              className="chat-scroll flex h-full flex-col gap-2 overflow-y-auto overscroll-contain pr-0.5"
+              className="chat-scroll flex h-full flex-col gap-2 overflow-y-auto overflow-x-hidden overscroll-contain pr-0.5"
             >
             {visibleListItems.length === 0 && (
               <p className="text-sm text-faint">
@@ -4410,7 +4410,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
                       });
                     }
                   }}
-                  className={`chat-scroll ${atBottom ? "" : "chat-fade"} flex h-full min-h-0 flex-col overflow-y-auto overscroll-contain rounded-[14px] bg-[#eef5f0] px-3 py-4 dark:bg-sage-100`}
+                  className={`chat-scroll ${atBottom ? "" : "chat-fade"} flex h-full min-h-0 flex-col overflow-y-auto overflow-x-hidden overscroll-contain rounded-[14px] bg-[#eef5f0] px-3 py-4 dark:bg-sage-100`}
                 >
                 <div className="mt-auto flex flex-col">
                   {hasOlder && (
