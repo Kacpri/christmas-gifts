@@ -8,6 +8,7 @@ import {
   markReady,
   toggleGiftDone,
   toggleTask,
+  updateTask,
   type ActionResult,
 } from "@/app/actions";
 import { ConfirmDialog, type ConfirmState } from "@/components/confirm-dialog";
@@ -23,6 +24,8 @@ export type Task = {
   linkPanel?: string;
   manualId?: number;
   assignmentId?: number;
+  description?: string | null;
+  createdAt?: string;
 };
 
 export type TasksData = {
@@ -39,6 +42,61 @@ function formatDeadline(iso: string): string {
     month: "numeric",
     year: "numeric",
   });
+}
+
+function sameDay(a: Date, b: Date): boolean {
+  return (
+    a.getDate() === b.getDate() &&
+    a.getMonth() === b.getMonth() &&
+    a.getFullYear() === b.getFullYear()
+  );
+}
+
+function relativeTime(iso: string): string {
+  const now = new Date();
+  const deadline = new Date(iso);
+  const diffMs = deadline.getTime() - now.getTime();
+  if (diffMs < 0) {
+    const days = Math.max(1, Math.ceil(-diffMs / 86400000));
+    return `−${days} dni`;
+  }
+  if (sameDay(deadline, now)) return "dziś";
+  const tomorrow = new Date(now);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  if (sameDay(deadline, tomorrow)) return "jutro";
+  const days = Math.round(diffMs / 86400000);
+  return `${days} dni`;
+}
+
+function toDatetimeLocal(iso: string | null): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(
+    d.getHours()
+  )}:${pad(d.getMinutes())}`;
+}
+
+function helpText(task: Task): string {
+  switch (task.kind) {
+    case "auto":
+      if (task.key === "wishes") return "Dodaj min. 2 życzenia na liście prezentów.";
+      if (task.key === "theme") return "Podaj temat prezentu, który chcesz dostać.";
+      if (task.key === "dishes") return "Dodaj przynajmniej jedną potrawę.";
+      if (task.key === "songs")
+        return `Dodaj piosenki do wspólnej playlisty (limit: ${
+          task.counter?.target ?? "–"
+        }).`;
+      return "";
+    case "action":
+      return "Potwierdź, że życzenia i temat są gotowe.";
+    case "gift":
+      if (task.key === "gift-list") return "Wybierz i kup prezent z listy życzeń.";
+      if (task.key === "gift-theme") return "Kup prezent zgodny z podanym tematem.";
+      return "";
+    case "manual":
+      return "";
+  }
 }
 
 function CheckIcon() {
@@ -83,17 +141,34 @@ function TrashIcon() {
   );
 }
 
+function ChevronIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      className={`h-4 w-4 ${className ?? ""}`}
+      aria-hidden
+    >
+      <path
+        d="M6 9l6 6 6-6"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 function CheckSquare({
   checked,
   interactive,
   onToggle,
-  pending,
   label,
 }: {
   checked: boolean;
   interactive: boolean;
   onToggle?: () => void;
-  pending?: boolean;
   label: string;
 }) {
   const box = (
@@ -112,13 +187,99 @@ function CheckSquare({
     <button
       type="button"
       onClick={onToggle}
-      disabled={pending}
       aria-label={label}
       aria-pressed={checked}
-      className="rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      className="no-press-scale rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
     >
       {box}
     </button>
+  );
+}
+
+function EditTaskForm({
+  task,
+  updateAction,
+  updating,
+}: {
+  task: Task;
+  updateAction: (fd: FormData) => void;
+  updating: boolean;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState(task.label);
+  const [deadline, setDeadline] = useState(toDatetimeLocal(task.deadline));
+  const [description, setDescription] = useState(task.description ?? "");
+
+  function openEdit() {
+    setText(task.label);
+    setDeadline(toDatetimeLocal(task.deadline));
+    setDescription(task.description ?? "");
+    setEditing(true);
+  }
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const fd = new FormData();
+    fd.set("id", String(task.manualId));
+    fd.set("text", text);
+    fd.set("description", description);
+    if (deadline) fd.set("deadline", deadline);
+    updateAction(fd);
+    setEditing(false);
+  }
+
+  if (!editing) {
+    return (
+      <button
+        type="button"
+        onClick={openEdit}
+        className="mt-2 text-sm font-medium text-accent hover:text-accent-deep"
+      >
+        Edytuj
+      </button>
+    );
+  }
+
+  return (
+    <form onSubmit={submit} className="mt-2 space-y-2">
+      <input
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        maxLength={200}
+        required
+        className="w-full rounded-lg border border-input-line bg-surface px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none"
+      />
+      <input
+        type="datetime-local"
+        value={deadline}
+        onChange={(e) => setDeadline(e.target.value)}
+        className="w-full rounded-lg border border-input-line bg-surface px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none"
+      />
+      <textarea
+        value={description}
+        onChange={(e) => setDescription(e.target.value)}
+        maxLength={500}
+        rows={2}
+        placeholder="Opis (opcjonalnie)"
+        className="w-full rounded-lg border border-input-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-faint focus:border-accent focus:outline-none"
+      />
+      <div className="flex gap-2">
+        <button
+          type="submit"
+          disabled={updating}
+          className="rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent/90 disabled:opacity-50"
+        >
+          Zapisz
+        </button>
+        <button
+          type="button"
+          onClick={() => setEditing(false)}
+          className="rounded-lg px-3 py-1.5 text-sm text-muted hover:bg-surface"
+        >
+          Anuluj
+        </button>
+      </div>
+    </form>
   );
 }
 
@@ -133,13 +294,16 @@ export function TasksPanel({
 }) {
   const [addState, addAction, adding] = useActionState(addTask, empty);
   const [deleteState, deleteAction] = useActionState(deleteTask, empty);
-  const [toggleState, toggleAction, toggling] = useActionState(toggleTask, empty);
-  const [giftState, giftAction, gifting] = useActionState(toggleGiftDone, empty);
+  const [toggleState, toggleAction, _toggling] = useActionState(toggleTask, empty);
+  const [giftState, giftAction, _gifting] = useActionState(toggleGiftDone, empty);
   const [readyState, readyAction] = useActionState(markReady, empty);
+  const [updateState, updateAction, updating] = useActionState(updateTask, empty);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [addText, setAddText] = useState("");
   const [addDeadline, setAddDeadline] = useState("");
+  const [addDescription, setAddDescription] = useState("");
+  const [expandedKey, setExpandedKey] = useState<string | null>(null);
   const [doneOverrides, setDoneOverrides] = useState<Record<string, boolean>>({});
 
   // Serwer jest autorytatywny: override trzymamy tylko dopóki serwer go nie potwierdzi
@@ -174,11 +338,17 @@ export function TasksPanel({
     e.preventDefault();
     const fd = new FormData();
     fd.set("text", addText);
+    fd.set("description", addDescription);
     if (addDeadline) fd.set("deadline", addDeadline);
     addAction(fd);
     setAddText("");
     setAddDeadline("");
+    setAddDescription("");
     setAddOpen(false);
+  }
+
+  function toggleExpand(key: string) {
+    setExpandedKey((prev) => (prev === key ? null : key));
   }
 
   function confirmReady() {
@@ -227,7 +397,8 @@ export function TasksPanel({
     deleteState.error ??
     toggleState.error ??
     giftState.error ??
-    readyState.error;
+    readyState.error ??
+    updateState.error;
 
   return (
     <div>
@@ -245,90 +416,154 @@ export function TasksPanel({
             const done = effectiveDone(task);
             const overdue =
               !!task.deadline && !done && new Date(task.deadline) < new Date();
+            const isExpanded = expandedKey === task.key;
             return (
-              <li
-                key={task.key}
-                className="flex items-center gap-2.5 rounded-[10px] bg-mist px-3 py-2.5"
-              >
-                {task.kind === "auto" && (
-                  <CheckSquare checked={done} interactive={false} label={task.label} />
-                )}
-                {task.kind === "action" &&
-                  (done ? (
-                    <CheckSquare checked interactive={false} label={task.label} />
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={confirmReady}
-                      className="shrink-0 rounded-md bg-accent px-2.5 py-1 text-xs font-semibold text-white hover:bg-accent/90"
-                    >
-                      Potwierdź
-                    </button>
-                  ))}
-                {task.kind === "gift" && (
-                  <CheckSquare
-                    checked={done}
-                    interactive
-                    pending={gifting}
-                    onToggle={() => toggleGift(task)}
-                    label={task.label}
-                  />
-                )}
-                {task.kind === "manual" && (
-                  <CheckSquare
-                    checked={done}
-                    interactive
-                    pending={toggling}
-                    onToggle={() => toggleManual(task)}
-                    label={task.label}
-                  />
-                )}
+              <li key={task.key} className="overflow-hidden rounded-[10px] bg-mist">
+                <div className="flex items-center gap-2.5 px-3 py-2.5">
+                  {task.kind === "auto" && (
+                    <CheckSquare checked={done} interactive={false} label={task.label} />
+                  )}
+                  {task.kind === "action" &&
+                    (done ? (
+                      <CheckSquare checked interactive={false} label={task.label} />
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={confirmReady}
+                        className="no-press-scale shrink-0 rounded-md bg-accent px-2.5 py-1 text-xs font-semibold text-white hover:bg-accent/90"
+                      >
+                        Potwierdź
+                      </button>
+                    ))}
+                  {task.kind === "gift" && (
+                    <CheckSquare
+                      checked={done}
+                      interactive
+                      onToggle={() => toggleGift(task)}
+                      label={task.label}
+                    />
+                  )}
+                  {task.kind === "manual" && (
+                    <CheckSquare
+                      checked={done}
+                      interactive
+                      onToggle={() => toggleManual(task)}
+                      label={task.label}
+                    />
+                  )}
 
-                <span
-                  className={`min-w-0 flex-1 truncate text-sm ${
-                    done ? "text-faint line-through" : "text-ink"
-                  }`}
-                >
-                  {task.label}
-                </span>
-
-                {task.counter && (
-                  <span className="shrink-0 rounded-full bg-sage-100 px-2 py-0.5 text-xs font-semibold text-accent-deep tabular-nums">
-                    {task.counter.value}
-                    {task.counter.target != null ? `/${task.counter.target}` : ""}
-                  </span>
-                )}
-
-                {task.deadline && (
                   <span
-                    className={`shrink-0 text-xs tabular-nums ${
-                      overdue ? "font-semibold text-danger" : "text-faint"
+                    role="button"
+                    tabIndex={0}
+                    aria-expanded={isExpanded}
+                    onClick={() => toggleExpand(task.key)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        toggleExpand(task.key);
+                      }
+                    }}
+                    className={`min-w-0 flex-1 cursor-pointer truncate text-sm ${
+                      done ? "text-faint line-through" : "text-ink"
                     }`}
                   >
-                    do {formatDeadline(task.deadline)}
+                    {task.label}
                   </span>
-                )}
 
-                {task.linkPanel && (
+                  {task.counter && (
+                    <span className="shrink-0 rounded-full bg-sage-100 px-2 py-0.5 text-xs font-semibold text-accent-deep tabular-nums">
+                      {task.counter.value}
+                      {task.counter.target != null ? `/${task.counter.target}` : ""}
+                    </span>
+                  )}
+
+                  {task.deadline && (
+                    <span
+                      title={formatDeadline(task.deadline)}
+                      className={`shrink-0 text-xs tabular-nums ${
+                        overdue ? "font-semibold text-danger" : "text-faint"
+                      }`}
+                    >
+                      {relativeTime(task.deadline)}
+                    </span>
+                  )}
+
+                  {task.linkPanel && (
+                    <button
+                      type="button"
+                      onClick={() => onGoToPanel?.(task.linkPanel!)}
+                      aria-label="Przejdź do panelu"
+                      className="no-press-scale shrink-0 rounded-md p-1 text-faint hover:bg-surface hover:text-ink"
+                    >
+                      <ArrowIcon />
+                    </button>
+                  )}
+
+                  {task.kind === "manual" && (
+                    <button
+                      type="button"
+                      onClick={() => confirmDelete(task)}
+                      aria-label="Usuń zadanie"
+                      className="no-press-scale shrink-0 rounded-md p-1 text-faint hover:bg-surface hover:text-danger"
+                    >
+                      <TrashIcon />
+                    </button>
+                  )}
+
                   <button
                     type="button"
-                    onClick={() => onGoToPanel?.(task.linkPanel!)}
-                    aria-label="Przejdź do panelu"
-                    className="shrink-0 rounded-md p-1 text-faint hover:bg-surface hover:text-ink"
+                    onClick={() => toggleExpand(task.key)}
+                    aria-label={isExpanded ? "Zwiń" : "Rozwiń"}
+                    aria-expanded={isExpanded}
+                    className="no-press-scale shrink-0 rounded-md p-1 text-faint hover:bg-surface hover:text-ink"
                   >
-                    <ArrowIcon />
+                    <ChevronIcon
+                      className={`transition-transform duration-200 ${
+                        isExpanded ? "rotate-180" : ""
+                      }`}
+                    />
                   </button>
-                )}
+                </div>
 
-                {task.kind === "manual" && (
-                  <button
-                    type="button"
-                    onClick={() => confirmDelete(task)}
-                    aria-label="Usuń zadanie"
-                    className="shrink-0 rounded-md p-1 text-faint hover:bg-surface hover:text-danger"
-                  >
-                    <TrashIcon />
-                  </button>
+                {isExpanded && (
+                  <div className="border-t border-input-line/60 px-3 pb-3 pt-2">
+                    {helpText(task) && (
+                      <p className="text-xs leading-relaxed text-muted">
+                        {helpText(task)}
+                      </p>
+                    )}
+                    {task.deadline && (
+                      <p className="mt-1.5 text-xs text-faint">
+                        Termin: {formatDeadline(task.deadline)}
+                      </p>
+                    )}
+                    {task.kind === "manual" && task.createdAt && (
+                      <p className="mt-0.5 text-xs text-faint">
+                        Utworzono: {formatDeadline(task.createdAt)}
+                      </p>
+                    )}
+                    {task.kind === "manual" && task.description && (
+                      <p className="mt-2 whitespace-pre-wrap text-sm text-ink">
+                        {task.description}
+                      </p>
+                    )}
+                    {task.linkPanel && (
+                      <button
+                        type="button"
+                        onClick={() => onGoToPanel?.(task.linkPanel!)}
+                        className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-accent hover:text-accent-deep"
+                      >
+                        Przejdź do panelu <ArrowIcon />
+                      </button>
+                    )}
+                    {task.kind === "manual" && (
+                      <EditTaskForm
+                        task={task}
+                        updateAction={updateAction}
+                        updating={updating}
+                      />
+                    )}
+                  </div>
                 )}
               </li>
             );
@@ -361,6 +596,14 @@ export function TasksPanel({
                 maxLength={200}
                 required
                 placeholder="Co do zrobienia?"
+                className="w-full rounded-lg border border-input-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-faint focus:border-accent focus:outline-none"
+              />
+              <textarea
+                value={addDescription}
+                onChange={(e) => setAddDescription(e.target.value)}
+                maxLength={500}
+                rows={2}
+                placeholder="Opis (opcjonalnie)"
                 className="w-full rounded-lg border border-input-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-faint focus:border-accent focus:outline-none"
               />
               <div className="flex items-center gap-2">

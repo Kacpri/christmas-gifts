@@ -95,7 +95,7 @@ export default async function Home() {
       .eq("drawer_id", user.id),
     supabase
       .from("manual_tasks")
-      .select("id, text, deadline, done, created_at")
+      .select("id, text, deadline, done, created_at, description")
       .eq("user_id", user.id)
       .order("created_at"),
     supabase
@@ -1168,6 +1168,8 @@ export default async function Home() {
       group: 2,
       deadline: mt.deadline,
       manualId: mt.id,
+      description: mt.description ?? null,
+      createdAt: mt.created_at,
     });
   }
   taskList.sort((a, b) => {

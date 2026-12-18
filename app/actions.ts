@@ -485,10 +485,14 @@ export async function addTask(
 ): Promise<ActionResult> {
   const { supabase, user } = await requireUser();
   const text = String(formData.get("text") ?? "").trim();
+  const description = String(formData.get("description") ?? "").trim();
   const deadlineRaw = String(formData.get("deadline") ?? "").trim();
   if (!text) return { ok: false, error: "Wpisz zadanie." };
   if (text.length > 200) {
     return { ok: false, error: "Zadanie: maks. 200 znaków." };
+  }
+  if (description.length > 500) {
+    return { ok: false, error: "Opis: maks. 500 znaków." };
   }
   let deadline: string | null = null;
   if (deadlineRaw) {
@@ -500,7 +504,7 @@ export async function addTask(
   }
   const { error } = await supabase
     .from("manual_tasks")
-    .insert({ user_id: user.id, text, deadline });
+    .insert({ user_id: user.id, text, deadline, description: description || null });
   if (error) return { ok: false, error: error.message };
   revalidatePath("/");
   return { ok: true };
@@ -538,6 +542,43 @@ export async function toggleTask(
   const { error } = await supabase
     .from("manual_tasks")
     .update({ done })
+    .eq("id", id)
+    .eq("user_id", user.id);
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/");
+  return { ok: true };
+}
+
+export async function updateTask(
+  _prev: ActionResult,
+  formData: FormData
+): Promise<ActionResult> {
+  const { supabase, user } = await requireUser();
+  const id = Number(formData.get("id"));
+  if (!Number.isInteger(id) || id <= 0) {
+    return { ok: false, error: "Nieprawidłowe zadanie." };
+  }
+  const text = String(formData.get("text") ?? "").trim();
+  if (!text) return { ok: false, error: "Wpisz zadanie." };
+  if (text.length > 200) {
+    return { ok: false, error: "Zadanie: maks. 200 znaków." };
+  }
+  const description = String(formData.get("description") ?? "").trim();
+  if (description.length > 500) {
+    return { ok: false, error: "Opis: maks. 500 znaków." };
+  }
+  const deadlineRaw = String(formData.get("deadline") ?? "").trim();
+  let deadline: string | null = null;
+  if (deadlineRaw) {
+    const d = new Date(deadlineRaw);
+    if (Number.isNaN(d.getTime())) {
+      return { ok: false, error: "Nieprawidłowy termin." };
+    }
+    deadline = d.toISOString();
+  }
+  const { error } = await supabase
+    .from("manual_tasks")
+    .update({ text, deadline, description: description || null })
     .eq("id", id)
     .eq("user_id", user.id);
   if (error) return { ok: false, error: error.message };
