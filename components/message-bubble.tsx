@@ -333,9 +333,11 @@ function MessageBubbleBase({
       }}
       aria-label="Dodaj reakcję"
       title="Dodaj reakcję"
-      className="inline-flex shrink-0 items-center justify-center gap-1 rounded-full border border-input-line bg-surface px-2 py-0.5 text-[13px] leading-5 text-muted shadow-sm transition-colors hover:text-ink"
+      className="inline-flex shrink-0 items-center justify-center gap-1 rounded-full border border-[var(--chat-chip-border)] bg-[var(--chat-chip-bg)] px-2 py-0.5 text-[13px] leading-5 text-[var(--chat-chip-ink)] transition-colors hover:text-ink"
     >
-      <SmileyPlusIcon />
+      <span className="flex h-5 items-center" aria-hidden>
+        <SmileyPlusIcon />
+      </span>
     </button>
   ) : null;
 
