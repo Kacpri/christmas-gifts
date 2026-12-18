@@ -899,7 +899,9 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
   const mutedRef = useRef(mutedSet);
   mutedRef.current = mutedSet;
   const { set: archivedSet, toggle: toggleArchived, has: isArchived } = useArchivedChats();
-  const { set: hiddenDmSet, add: hideDm, has: isHiddenDm } = useHiddenDmPeers();
+  const { set: hiddenDmSet, add: hideDm, remove: unhideDm, has: isHiddenDm } = useHiddenDmPeers();
+  const hiddenDmRef = useRef(hiddenDmSet);
+  hiddenDmRef.current = hiddenDmSet;
   const [ctxMenu, setCtxMenu] = useState<ChatContextMenuState | null>(null);
   const photo = usePhotoAttachment();
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -1134,6 +1136,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
       : null;
     if (selectedDmPeer) peerIds.add(selectedDmPeer);
     for (const peerId of peerIds) {
+      if (hiddenDmSet.has(peerId)) continue;
       const msgs = dmMsgs[peerId] ?? [];
       if (
         msgs.length === 0 &&
@@ -1927,6 +1930,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
               };
             });
             if (m.sender_id === me) return;
+            if (hiddenDmRef.current.has(peer)) unhideDm(peer);
             if (dmKey(peer) === selectedRef.current && !collapsedRef.current) {
               setDmUnread((prev) => ({ ...prev, [peer]: 0 }));
               const fd = new FormData();
