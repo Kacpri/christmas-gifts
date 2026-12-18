@@ -2198,7 +2198,35 @@ export function Dashboard({
             >
               <div className="flex shrink-0 items-center justify-between px-4 pb-1 pt-3">
                 <h2 className="flex items-center gap-2 text-xl font-bold text-[#0f3d24] dark:text-[#7cc99a]">
-                  <ChatsIcon />
+                  <span className="sm:hidden">
+                    <ChatsIcon />
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => chatsPanelRef.current?.toggleListCollapsed()}
+                    aria-label={
+                      chatListCollapsed
+                        ? "Pokaż listę czatów"
+                        : "Zwiń listę czatów"
+                    }
+                    title={
+                      chatListCollapsed
+                        ? "Pokaż listę czatów"
+                        : "Zwiń listę czatów"
+                    }
+                    className="group relative -ml-1 -mr-1 hidden h-7 w-7 items-center justify-center rounded-lg transition-colors duration-150 hover:bg-mist sm:flex motion-reduce:transition-none"
+                  >
+                    <span className="transition-opacity duration-150 group-hover:opacity-0 motion-reduce:transition-none">
+                      <ChatsIcon />
+                    </span>
+                    <span className="absolute inset-0 flex items-center justify-center opacity-0 transition-opacity duration-150 group-hover:opacity-100 motion-reduce:transition-none">
+                      {chatListCollapsed ? (
+                        <PanelLeftOpenIcon />
+                      ) : (
+                        <PanelLeftCloseIcon />
+                      )}
+                    </span>
+                  </button>
                   Czaty
                 </h2>
                 <div className="flex items-center gap-1">
@@ -2223,27 +2251,6 @@ export function Dashboard({
                       <path d="M5 12h14" />
                     </svg>
                     Nowy czat
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => chatsPanelRef.current?.toggleListCollapsed()}
-                    aria-label={
-                      chatListCollapsed
-                        ? "Pokaż listę czatów"
-                        : "Zwiń listę czatów"
-                    }
-                    title={
-                      chatListCollapsed
-                        ? "Pokaż listę czatów"
-                        : "Zwiń listę czatów"
-                    }
-                    className="hidden h-9 w-9 items-center justify-center rounded-lg border border-input-line bg-surface text-muted transition-colors hover:bg-mist hover:text-ink sm:flex"
-                  >
-                    {chatListCollapsed ? (
-                      <PanelLeftOpenIcon />
-                    ) : (
-                      <PanelLeftCloseIcon />
-                    )}
                   </button>
                 <button
                   type="button"
