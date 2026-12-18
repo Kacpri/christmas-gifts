@@ -4289,7 +4289,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Szukaj czatu…"
-              className="w-full rounded-xl border border-input-line bg-surface px-3 py-2 pr-8 text-sm text-ink placeholder:text-faint focus:border-accent/50 focus:outline-none focus-visible:outline-none"
+              className="w-full rounded-xl border border-input-line bg-surface px-3 py-2 pr-8 text-sm text-ink placeholder:text-faint focus:border-accent/50 !outline-none"
             />
             {searchQuery && (
               <button
