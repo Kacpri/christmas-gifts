@@ -97,7 +97,7 @@ export function PlaylistPanel({ playlist }: { playlist: PlaylistPanelData }) {
     empty
   );
   const [addState, addAction, adding] = useActionState(addPlaylistTrack, empty);
-  const [removeState, removeAction, removing] = useActionState(
+  const [removeState, removeAction, _removing] = useActionState(
     removePlaylistTrack,
     empty
   );
@@ -133,6 +133,15 @@ export function PlaylistPanel({ playlist }: { playlist: PlaylistPanelData }) {
   const ctxRef = useRef<AudioContext | null>(null);
   const sourceRef = useRef<AudioBufferSourceNode | null>(null);
   const previewSeq = useRef(0);
+  const [swipe, setSwipe] = useState<{ id: number; delta: number } | null>(null);
+  const [openId, setOpenId] = useState<number | null>(null);
+  const [contextMenu, setContextMenu] = useState<{
+    x: number;
+    y: number;
+    track: PlaylistTrackItem;
+  } | null>(null);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const swipedRef = useRef(false);
 
   function ensureCtx(): AudioContext {
     if (!ctxRef.current) ctxRef.current = new AudioContext();
@@ -344,6 +353,55 @@ export function PlaylistPanel({ playlist }: { playlist: PlaylistPanelData }) {
       },
     });
   }
+
+  function handleTouchStart(e: React.TouchEvent, id: number) {
+    const t = e.touches[0];
+    touchStart.current = { x: t.clientX, y: t.clientY };
+    swipedRef.current = false;
+    if (openId != null && openId !== id) setOpenId(null);
+  }
+
+  function handleTouchMove(e: React.TouchEvent, id: number) {
+    if (!touchStart.current) return;
+    const t = e.touches[0];
+    const dx = t.clientX - touchStart.current.x;
+    const dy = t.clientY - touchStart.current.y;
+    if (Math.abs(dx) <= Math.abs(dy)) return;
+    if (openId === id) {
+      const delta = Math.max(-64, Math.min(0, -64 + dx));
+      setSwipe({ id, delta });
+    } else if (dx < -10) {
+      const clamped = Math.max(-80, dx);
+      setSwipe({ id, delta: clamped });
+    }
+  }
+
+  function handleTouchEnd(id: number) {
+    if (swipe?.id === id) {
+      if (openId === id) {
+        if (swipe.delta > -32) setOpenId(null);
+      } else if (swipe.delta < -40) {
+        setOpenId(id);
+        swipedRef.current = true;
+      }
+    }
+    touchStart.current = null;
+    setSwipe(null);
+  }
+
+  function handleContextMenu(e: React.MouseEvent, track: PlaylistTrackItem) {
+    e.preventDefault();
+    setContextMenu({ x: e.clientX, y: e.clientY, track });
+  }
+
+  useEffect(() => {
+    if (!contextMenu) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setContextMenu(null);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [contextMenu]);
 
   const hasPlaylist = playlist.playlistId != null;
   const visibleTracks = playlist.tracks.filter((t) => t.id !== hiddenId);
@@ -786,11 +844,58 @@ export function PlaylistPanel({ playlist }: { playlist: PlaylistPanelData }) {
             </div>
           ) : (
             <ul className="flex flex-col gap-1.5">
-              {visibleTracks.map((track) => (
-                <li
-                  key={track.id}
-                  className="flex items-center gap-3 rounded-[10px] bg-mist px-3 py-2"
-                >
+              {visibleTracks.map((track) => {
+                const canDelete = track.isMine || playlist.isOrganizer;
+                return (
+                  <li
+                    key={track.id}
+                    className={`overflow-hidden rounded-[10px] bg-mist ${
+                      openId === track.id ? "relative z-10" : ""
+                    }`}
+                  >
+                    <div className="relative">
+                      {canDelete && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            handleRemove(track);
+                            setOpenId(null);
+                          }}
+                          aria-label={`Usuń ${track.name}`}
+                          className="absolute inset-y-0 right-0 flex w-16 items-center justify-center bg-danger text-white"
+                        >
+                          <TrashIcon />
+                        </button>
+                      )}
+                      <div
+                        className="relative flex items-center gap-3 bg-mist px-3 py-2"
+                        style={{
+                          transform:
+                            swipe?.id === track.id
+                              ? `translateX(${swipe.delta}px)`
+                              : openId === track.id
+                                ? "translateX(-64px)"
+                                : undefined,
+                        }}
+                        onTouchStart={
+                          canDelete
+                            ? (e) => handleTouchStart(e, track.id)
+                            : undefined
+                        }
+                        onTouchMove={
+                          canDelete
+                            ? (e) => handleTouchMove(e, track.id)
+                            : undefined
+                        }
+                        onTouchEnd={
+                          canDelete ? () => handleTouchEnd(track.id) : undefined
+                        }
+                        onContextMenu={
+                          canDelete
+                            ? (e) => handleContextMenu(e, track)
+                            : undefined
+                        }
+                      >
                   {track.coverUrl ? (
                     <img
                       src={track.coverUrl}
@@ -837,22 +942,11 @@ export function PlaylistPanel({ playlist }: { playlist: PlaylistPanelData }) {
                       {retrying ? "…" : "Ponów"}
                     </button>
                   )}
-                  {(track.isMine || playlist.isOrganizer) && (
-                    <button
-                      type="button"
-                      onClick={() => handleRemove(track)}
-                      disabled={removing}
-                      aria-label={`Usuń ${track.name}`}
-                      title="Usuń"
-                      className="group/btn flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-danger disabled:opacity-50"
-                    >
-                      <span className="inline-flex transition-transform duration-150 ease-out pointer-fine:group-hover/btn:scale-[1.2] motion-reduce:transition-none">
-                        <TrashIcon />
-                      </span>
-                    </button>
-                  )}
-                </li>
-              ))}
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
               {pendingAdd && (
                 <li className="flex items-center gap-3 rounded-[10px] bg-mist px-3 py-2">
                   {pendingAdd.image ? (
@@ -892,6 +986,38 @@ export function PlaylistPanel({ playlist }: { playlist: PlaylistPanelData }) {
             Organizator nie utworzył jeszcze wspólnej playlisty.
           </div>
         )
+      )}
+
+      {openId != null && (
+        <div className="fixed inset-0 z-5" onClick={() => setOpenId(null)} />
+      )}
+
+      {contextMenu && (
+        <>
+          <div
+            className="fixed inset-0 z-40"
+            onClick={() => setContextMenu(null)}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              setContextMenu(null);
+            }}
+          />
+          <div
+            className="fixed z-50 min-w-32 rounded-lg border border-input-line bg-surface py-1 shadow-lg"
+            style={{ left: contextMenu.x, top: contextMenu.y }}
+          >
+            <button
+              type="button"
+              onClick={() => {
+                handleRemove(contextMenu.track);
+                setContextMenu(null);
+              }}
+              className="flex w-full items-center gap-2 px-3 py-1.5 text-sm text-danger hover:bg-mist"
+            >
+              <TrashIcon /> Usuń
+            </button>
+          </div>
+        </>
       )}
 
       <ConfirmDialog state={confirm} onClose={() => setConfirm(null)} />
