@@ -60,7 +60,7 @@ export function DateSeparator({ createdAt }: { createdAt: string }) {
   }, [createdAt]);
   if (!label) return null;
   return (
-    <div className="flex justify-center pt-2 pb-3" aria-hidden>
+    <div className="flex justify-center pt-3 pb-3" aria-hidden>
       <span className="rounded-full bg-[#dcebe1] px-2.5 py-1 text-xs font-medium leading-4 text-[#4a5c50] dark:bg-sage-200 dark:text-muted">
         {label}
       </span>
@@ -988,7 +988,7 @@ function SmileyPlusIcon() {
         <line x1="9" x2="9.01" y1="9" y2="9" />
         <line x1="15" x2="15.01" y1="9" y2="9" />
       </g>
-      <circle cx="18" cy="18" r="4.5" fill="currentColor" />
+      <circle cx="18" cy="18" r="5.5" fill="currentColor" />
       <g stroke="var(--chat-chip-bg)" strokeWidth="2" strokeLinecap="round">
         <path d="M18 15.5v5" />
         <path d="M15.5 18h5" />
