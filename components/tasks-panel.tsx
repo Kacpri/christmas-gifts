@@ -289,13 +289,13 @@ export function TasksPanel({
   const [editing, setEditing] = useState(false);
   const [doneOverrides, setDoneOverrides] = useState<Record<string, boolean>>({});
   const [swipe, setSwipe] = useState<{ key: string; delta: number } | null>(null);
+  const [openKey, setOpenKey] = useState<string | null>(null);
   const [contextMenu, setContextMenu] = useState<{
     x: number;
     y: number;
     task: Task;
   } | null>(null);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
-  const swipeDeltaRef = useRef(0);
   const swipedRef = useRef(false);
 
   // Serwer jest autorytatywny: override trzymamy tylko dopóki serwer go nie potwierdzi
@@ -385,9 +385,11 @@ export function TasksPanel({
     giftAction(fd);
   }
 
-  function handleTouchStart(e: React.TouchEvent) {
+  function handleTouchStart(e: React.TouchEvent, key: string) {
     const t = e.touches[0];
     touchStart.current = { x: t.clientX, y: t.clientY };
+    swipedRef.current = false;
+    if (openKey && openKey !== key) setOpenKey(null);
   }
 
   function handleTouchMove(e: React.TouchEvent, key: string) {
@@ -396,21 +398,20 @@ export function TasksPanel({
     const dx = t.clientX - touchStart.current.x;
     const dy = t.clientY - touchStart.current.y;
     if (Math.abs(dx) > Math.abs(dy) && dx < -10) {
-      const clamped = Math.max(-120, dx);
-      swipeDeltaRef.current = clamped;
+      const clamped = Math.max(-80, dx);
       setSwipe({ key, delta: clamped });
     }
   }
 
   function handleTouchEnd(key: string) {
-    if (swipeDeltaRef.current < -80) {
-      const task = tasks.tasks.find((t) => t.key === key);
-      if (task) {
+    if (swipe?.key === key) {
+      if (swipe.delta < -40) {
+        setOpenKey(key);
         swipedRef.current = true;
-        confirmDelete(task);
+      } else {
+        setOpenKey(null);
       }
     }
-    swipeDeltaRef.current = 0;
     touchStart.current = null;
     setSwipe(null);
   }
@@ -457,32 +458,51 @@ export function TasksPanel({
             const isExpanded = expandedKey === task.key;
             return (
               <li key={task.key} className="overflow-hidden rounded-[10px] bg-mist">
-                <div
-                  className="flex items-center gap-2.5 px-3 py-2.5"
-                  style={
-                    swipe?.key === task.key
-                      ? { transform: `translateX(${swipe.delta}px)` }
-                      : undefined
-                  }
-                  onTouchStart={
-                    task.kind === "manual" ? handleTouchStart : undefined
-                  }
-                  onTouchMove={
-                    task.kind === "manual"
-                      ? (e) => handleTouchMove(e, task.key)
-                      : undefined
-                  }
-                  onTouchEnd={
-                    task.kind === "manual"
-                      ? () => handleTouchEnd(task.key)
-                      : undefined
-                  }
-                  onContextMenu={
-                    task.kind === "manual"
-                      ? (e) => handleContextMenu(e, task)
-                      : undefined
-                  }
-                >
+                <div className="relative">
+                  {task.kind === "manual" && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        confirmDelete(task);
+                        setOpenKey(null);
+                      }}
+                      aria-label="Usuń zadanie"
+                      className="absolute inset-y-0 right-0 flex w-16 items-center justify-center bg-danger text-white"
+                    >
+                      <TrashIcon />
+                    </button>
+                  )}
+                  <div
+                    className="relative flex items-center gap-2.5 bg-mist px-3 py-2.5"
+                    style={{
+                      transform:
+                        openKey === task.key
+                          ? "translateX(-64px)"
+                          : swipe?.key === task.key
+                            ? `translateX(${swipe.delta}px)`
+                            : undefined,
+                    }}
+                    onTouchStart={
+                      task.kind === "manual"
+                        ? (e) => handleTouchStart(e, task.key)
+                        : undefined
+                    }
+                    onTouchMove={
+                      task.kind === "manual"
+                        ? (e) => handleTouchMove(e, task.key)
+                        : undefined
+                    }
+                    onTouchEnd={
+                      task.kind === "manual"
+                        ? () => handleTouchEnd(task.key)
+                        : undefined
+                    }
+                    onContextMenu={
+                      task.kind === "manual"
+                        ? (e) => handleContextMenu(e, task)
+                        : undefined
+                    }
+                  >
                   {task.kind === "auto" && (
                     <CheckSquare checked={done} interactive={false} label={task.label} />
                   )}
@@ -523,6 +543,10 @@ export function TasksPanel({
                     onClick={() => {
                       if (swipedRef.current) {
                         swipedRef.current = false;
+                        return;
+                      }
+                      if (openKey === task.key) {
+                        setOpenKey(null);
                         return;
                       }
                       toggleExpand(task.key);
@@ -575,6 +599,7 @@ export function TasksPanel({
                       }`}
                     />
                   </button>
+                  </div>
                 </div>
 
                 {isExpanded && (
