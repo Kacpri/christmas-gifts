@@ -587,44 +587,6 @@ export function TasksPanel({
                     </span>
                   )}
 
-                  {(task.linkPanel || task.kind === "manual") && (
-                    <span className="flex shrink-0 items-center gap-0.5">
-                      {task.linkPanel && (
-                        <button
-                          type="button"
-                          onClick={() => onGoToPanel?.(task.linkPanel!)}
-                          aria-label="Przejdź do panelu"
-                          title="Przejdź do panelu"
-                          className="no-press-scale rounded-md p-1.5 text-faint hover:bg-surface hover:text-accent"
-                        >
-                          <LinkIcon />
-                        </button>
-                      )}
-                      {task.kind === "manual" && !editing && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => setEditing(true)}
-                            aria-label="Edytuj zadanie"
-                            title="Edytuj"
-                            className="no-press-scale rounded-md p-1.5 text-faint hover:bg-surface hover:text-ink"
-                          >
-                            <PencilIcon />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => confirmDelete(task)}
-                            aria-label="Usuń zadanie"
-                            title="Usuń"
-                            className="no-press-scale rounded-md p-1.5 text-faint hover:bg-surface hover:text-danger"
-                          >
-                            <TrashIcon />
-                          </button>
-                        </>
-                      )}
-                    </span>
-                  )}
-
                   <button
                     type="button"
                     onClick={() => toggleExpand(task.key)}
@@ -663,6 +625,43 @@ export function TasksPanel({
                       <p className="mt-2 whitespace-pre-wrap text-sm text-ink">
                         {task.description}
                       </p>
+                    )}
+                    {(task.linkPanel || (task.kind === "manual" && !editing)) && (
+                      <div className="mt-2 flex items-center justify-end gap-1">
+                        {task.linkPanel && (
+                          <button
+                            type="button"
+                            onClick={() => onGoToPanel?.(task.linkPanel!)}
+                            aria-label="Przejdź do panelu"
+                            title="Przejdź do panelu"
+                            className="no-press-scale rounded-md p-1.5 text-faint hover:bg-surface hover:text-accent"
+                          >
+                            <LinkIcon />
+                          </button>
+                        )}
+                        {task.kind === "manual" && !editing && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => setEditing(true)}
+                              aria-label="Edytuj zadanie"
+                              title="Edytuj"
+                              className="no-press-scale rounded-md p-1.5 text-faint hover:bg-surface hover:text-ink"
+                            >
+                              <PencilIcon />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => confirmDelete(task)}
+                              aria-label="Usuń zadanie"
+                              title="Usuń"
+                              className="no-press-scale rounded-md p-1.5 text-faint hover:bg-surface hover:text-danger"
+                            >
+                              <TrashIcon />
+                            </button>
+                          </>
+                        )}
+                      </div>
                     )}
                     {task.kind === "manual" && editing && (
                       <EditTaskForm
