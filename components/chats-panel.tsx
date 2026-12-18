@@ -905,6 +905,13 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
   const boxRef = useRef<HTMLDivElement>(null);
   const [atBottom, setAtBottom] = useState(true);
   const [scrolled, setScrolled] = useState(false);
+  const [overlayThumb, setOverlayThumb] = useState({
+    top: 0,
+    height: 0,
+    visible: false,
+  });
+  const overlayTrackRef = useRef<HTMLDivElement>(null);
+  const overlayDragRef = useRef(false);
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const [pinnedMsgId, setPinnedMsgId] = useState<number | null>(null);
   const [selectedMsgId, setSelectedMsgId] = useState<number | null>(null);
@@ -915,6 +922,61 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
   const [topConfirm, setTopConfirm] = useState<ConfirmState | null>(null);
   const [copyToast, setCopyToast] = useState(false);
   const copyToastTimer = useRef<number | null>(null);
+
+  const updateOverlayBar = useCallback(() => {
+    const el = boxRef.current;
+    if (!el) return;
+    const { scrollTop, scrollHeight, clientHeight } = el;
+    const canScroll = scrollHeight > clientHeight + 1;
+    if (!canScroll || !isDesktop) {
+      setOverlayThumb({ top: 0, height: 0, visible: false });
+      return;
+    }
+    const trackHeight = clientHeight;
+    const thumbH = Math.max(32, (clientHeight / scrollHeight) * trackHeight);
+    const maxTop = trackHeight - thumbH;
+    const ratio = scrollTop / (scrollHeight - clientHeight);
+    setOverlayThumb({ top: ratio * maxTop, height: thumbH, visible: true });
+  }, [isDesktop]);
+
+  const handleOverlayTrackClick = (e: ReactMouseEvent) => {
+    const el = boxRef.current;
+    const track = overlayTrackRef.current;
+    if (!el || !track) return;
+    const rect = track.getBoundingClientRect();
+    const clickY = e.clientY - rect.top;
+    const ratio = clickY / rect.height;
+    el.scrollTop = ratio * (el.scrollHeight - el.clientHeight);
+  };
+
+  const handleOverlayThumbMouseDown = (e: ReactMouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const el = boxRef.current;
+    if (!el) return;
+    overlayDragRef.current = true;
+    const startY = e.clientY;
+    const startScrollTop = el.scrollTop;
+    const onMove = (ev: MouseEvent) => {
+      if (!overlayDragRef.current) return;
+      const deltaY = ev.clientY - startY;
+      const trackHeight = el.clientHeight;
+      const thumbH = Math.max(
+        32,
+        (el.clientHeight / el.scrollHeight) * trackHeight
+      );
+      const maxTop = trackHeight - thumbH;
+      const scrollRange = el.scrollHeight - el.clientHeight;
+      el.scrollTop = startScrollTop + (deltaY / maxTop) * scrollRange;
+    };
+    const onUp = () => {
+      overlayDragRef.current = false;
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    };
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+  };
 
   useImperativeHandle(
     ref,
@@ -3084,6 +3146,15 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
     };
   }, [selectedKey]);
 
+  useEffect(() => {
+    updateOverlayBar();
+    const el = boxRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => updateOverlayBar());
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [selectedKey, isDesktop, updateOverlayBar]);
+
   useLayoutEffect(() => {
     const el = composerRef.current;
     if (!el) return;
@@ -4411,6 +4482,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
                     )}
                   </div>
                 )}
+                <div className="relative flex-1 min-h-0 overflow-hidden rounded-[14px]">
                 <div
                   ref={boxRef}
                   onClick={(e) => {
@@ -4423,6 +4495,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
                   }}
                   onScroll={() => {
                     setSelectedMsgId(null);
+                    updateOverlayBar();
                     const el = boxRef.current;
                     if (el) {
                       const d = el.scrollHeight - el.scrollTop - el.clientHeight;
@@ -4432,7 +4505,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
                       });
                     }
                   }}
-                  className={`chat-scroll chat-msg-scroll ${scrolled ? "bar-visible" : ""} ${atBottom ? "" : "chat-fade"} flex h-full min-h-0 flex-col overflow-y-auto overflow-x-hidden overscroll-contain rounded-[14px] bg-[#eef5f0] py-4 pl-3 pr-1 dark:bg-sage-100`}
+                  className={`chat-scroll chat-msg-scroll ${isDesktop ? "overlay-scrollbar" : ""} ${scrolled ? "bar-visible" : ""} ${atBottom ? "" : "chat-fade"} flex h-full min-h-0 flex-col overflow-y-auto overflow-x-hidden overscroll-contain bg-[#eef5f0] py-4 px-1 dark:bg-sage-100`}
                 >
                 <div className="mt-auto flex flex-col">
                   {hasOlder && (
@@ -4532,6 +4605,21 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
                   );
                 })}
                   </div>
+                </div>
+                {isDesktop && overlayThumb.visible && (
+                  <div
+                    ref={overlayTrackRef}
+                    className="absolute right-0 top-0 h-full w-1.5 cursor-pointer"
+                    onClick={handleOverlayTrackClick}
+                  >
+                    <div
+                      className="absolute left-px w-1 rounded-full bg-[var(--chat-scrollbar)] opacity-60"
+                      style={{ top: overlayThumb.top, height: overlayThumb.height }}
+                      onMouseDown={handleOverlayThumbMouseDown}
+                      onClick={(e) => e.stopPropagation()}
+                    />
+                  </div>
+                )}
                 </div>
                 <ScrollToBottomButton
                   boxRef={boxRef}

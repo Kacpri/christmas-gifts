@@ -201,6 +201,15 @@ html[data-theme="dark"] .chat-msg-scroll::-webkit-scrollbar-thumb {
   background: var(--chat-scrollbar);
 }
 
+.overlay-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.overlay-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 .chat-fade {
   mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
