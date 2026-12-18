@@ -988,10 +988,10 @@ function SmileyPlusIcon() {
         <line x1="9" x2="9.01" y1="9" y2="9" />
         <line x1="15" x2="15.01" y1="9" y2="9" />
       </g>
-      <circle cx="20" cy="20" r="5.5" fill="currentColor" />
+      <circle cx="18" cy="18" r="5.5" fill="currentColor" />
       <g stroke="var(--chat-chip-bg)" strokeWidth="1.5" strokeLinecap="round">
-        <path d="M20 17.5v5" />
-        <path d="M17.5 20h5" />
+        <path d="M18 15.5v5" />
+        <path d="M15.5 18h5" />
       </g>
     </svg>
   );
