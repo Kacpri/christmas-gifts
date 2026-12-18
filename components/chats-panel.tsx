@@ -4005,7 +4005,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
   return (
     <div className="relative flex min-h-0 flex-1 flex-col gap-3">
       <div
-        className={`mt-3 flex min-h-0 flex-1 flex-col gap-4 ${
+        className={`flex min-h-0 flex-1 flex-col gap-4 ${
           useMobileLayout ? "" : "flex-row"
         }`}
       >
@@ -4211,7 +4211,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
         )}
 
         {(!useMobileLayout || selectedItem) && (
-        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col gap-3 pb-3">
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col gap-3">
           {selectedItem ? (
             <>
               <div className="flex items-center gap-2.5 px-1 py-1.5">
@@ -4424,7 +4424,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
                       });
                     }
                   }}
-                  className={`chat-scroll ${scrolled ? "" : "hide-bar"} ${atBottom ? "" : "chat-fade"} flex h-full min-h-0 flex-col overflow-y-auto overflow-x-hidden overscroll-contain rounded-[14px] bg-[#eef5f0] px-3 py-4 dark:bg-sage-100`}
+                  className={`chat-scroll ${scrolled ? "" : "hide-bar"} ${atBottom ? "" : "chat-fade"} flex h-full min-h-0 flex-col overflow-y-auto overflow-x-hidden overscroll-contain rounded-[14px] bg-[#eef5f0] py-4 dark:bg-sage-100`}
                 >
                 <div className="mt-auto flex flex-col">
                   {hasOlder && (
@@ -4472,7 +4472,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
                         highlighted={selectedMsgId === m.id}
                         className={`flex ${
                           m.senderId === me ? "justify-end" : "justify-start"
-                        } ${inGroup ? "mt-0.5" : prev ? "mt-3" : ""}`}
+                         } ${inGroup ? "mt-0.5" : prev && sameDay ? "mt-3" : ""}`}
                       >
                         <MessageBubble
                           message={m}
