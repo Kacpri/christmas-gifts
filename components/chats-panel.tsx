@@ -4424,7 +4424,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
                       });
                     }
                   }}
-                  className={`chat-scroll ${scrolled ? "" : "hide-bar"} ${atBottom ? "" : "chat-fade"} flex h-full min-h-0 flex-col overflow-y-auto overflow-x-hidden overscroll-contain rounded-[14px] bg-[#eef5f0] py-4 dark:bg-sage-100`}
+                  className={`chat-scroll ${scrolled ? "" : "hide-bar"} ${atBottom ? "" : "chat-fade"} flex h-full min-h-0 flex-col overflow-y-auto overflow-x-hidden overscroll-contain rounded-[14px] bg-[#eef5f0] py-4 pr-2 dark:bg-sage-100`}
                 >
                 <div className="mt-auto flex flex-col">
                   {hasOlder && (

@@ -2268,7 +2268,7 @@ export function Dashboard({
                   </button>
                 </div>
               </div>
-              <div className="flex min-h-0 flex-1 flex-col px-4 pb-4 sm:overflow-y-auto">
+              <div className="flex min-h-0 flex-1 flex-col px-3 pb-4 sm:overflow-y-auto">
                 <MemoChatsPanel
                   ref={chatsPanelRef}
                   me={chats.me}
