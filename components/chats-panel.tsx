@@ -896,6 +896,8 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
   const [searchQuery, setSearchQuery] = useState("");
   const { set: pinnedSet, toggle: togglePinned, has: isPinned } = usePinnedChats();
   const { set: mutedSet, toggle: toggleMuted, has: isMuted } = useMutedChats();
+  const mutedRef = useRef(mutedSet);
+  mutedRef.current = mutedSet;
   const { set: archivedSet, toggle: toggleArchived, has: isArchived } = useArchivedChats();
   const { set: hiddenDmSet, add: hideDm, has: isHiddenDm } = useHiddenDmPeers();
   const [ctxMenu, setCtxMenu] = useState<ChatContextMenuState | null>(null);
@@ -1741,7 +1743,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
               const who = t
                 ? t.label.replace(/ — (z listy|tematyczny)$/, "")
                 : "Nowa wiadomość";
-              notify("Nowa wiadomość", who);
+              if (!mutedRef.current.has(key)) notify("Nowa wiadomość", who);
             }
           }
         )
@@ -1936,7 +1938,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
                 [peer]: (prev[peer] ?? 0) + 1,
               }));
               const who = nameByIdRef.current.get(peer) ?? "Nowa wiadomość";
-              notify("Nowa wiadomość", who);
+              if (!mutedRef.current.has(dmKey(peer))) notify("Nowa wiadomość", who);
             }
           }
         )
@@ -2107,7 +2109,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
               const info = anonInfoRef.current.get(m.conversation_id);
               const who =
                 info && info.isAnonSender ? info.name : "Anonim";
-              notify("Nowa wiadomość", who);
+              if (!mutedRef.current.has(key)) notify("Nowa wiadomość", who);
             }
           }
         )
@@ -2310,10 +2312,11 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
                 ...prev,
                 [key]: (prev[key] ?? 0) + 1,
               }));
-              notify(
-                "Nowa wiadomość",
-                info?.peerName ?? "Nowa wiadomość"
-              );
+              if (!mutedRef.current.has(key))
+                notify(
+                  "Nowa wiadomość",
+                  info?.peerName ?? "Nowa wiadomość"
+                );
             }
           }
         )
@@ -2529,10 +2532,11 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
               const t = zrutkaThreadsRef.current.find(
                 (x) => x.zrutkaId === m.zrutka_id
               );
-              notify(
-                "Nowa wiadomość",
-                t ? `Zrzutka: ${t.childName}` : "Nowa wiadomość"
-              );
+              if (!mutedRef.current.has(key))
+                notify(
+                  "Nowa wiadomość",
+                  t ? `Zrzutka: ${t.childName}` : "Nowa wiadomość"
+                );
             }
           }
         )
@@ -2735,7 +2739,8 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
               const t = groupThreadsRef.current.find(
                 (x) => x.groupId === m.group_chat_id
               );
-              notify("Nowa wiadomość", t ? t.name : "Nowa wiadomość");
+              if (!mutedRef.current.has(key))
+                notify("Nowa wiadomość", t ? t.name : "Nowa wiadomość");
             }
           }
         )
@@ -4426,7 +4431,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
                                   Brak wiadomości
                                 </span>
                               )}
-                              {item.unread > 0 && (
+                              {item.unread > 0 && !isMuted(item.key) && (
                                 <span
                                   aria-label={`${item.unread} ${plural(item.unread, [
                                     "nieprzeczytana wiadomość",
@@ -4568,7 +4573,7 @@ export const ChatsPanel = forwardRef<ChatsPanelHandle, ChatsPanelProps>(
                         Brak wiadomości
                       </span>
                     )}
-                    {item.unread > 0 && (
+                    {item.unread > 0 && !isMuted(item.key) && (
                       <span
                         aria-label={`${item.unread} ${plural(item.unread, [
                           "nieprzeczytana wiadomość",
