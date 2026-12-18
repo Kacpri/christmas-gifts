@@ -977,18 +977,21 @@ function SmileyIcon() {
 function SmileyPlusIcon() {
   return (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden>
-      <circle cx="12" cy="12" r="10" fill="currentColor" />
       <g
-        stroke="var(--chat-chip-bg)"
+        stroke="currentColor"
         strokeWidth="2"
         strokeLinecap="round"
         strokeLinejoin="round"
       >
-        <path d="M8 15s1.5 2 4 2 4-2 4-2" />
-        <line x1="9" x2="9.01" y1="10" y2="10" />
-        <line x1="15" x2="15.01" y1="10" y2="10" />
-        <path d="M17.5 5v4" />
-        <path d="M15.5 7h4" />
+        <circle cx="12" cy="12" r="10" />
+        <path d="M8 14s1.5 2 4 2 4-2 4-2" />
+        <line x1="9" x2="9.01" y1="9" y2="9" />
+        <line x1="15" x2="15.01" y1="9" y2="9" />
+      </g>
+      <circle cx="18" cy="18" r="4.5" fill="currentColor" />
+      <g stroke="var(--chat-chip-bg)" strokeWidth="2" strokeLinecap="round">
+        <path d="M18 15.5v5" />
+        <path d="M15.5 18h5" />
       </g>
     </svg>
   );
