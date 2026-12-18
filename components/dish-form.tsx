@@ -752,14 +752,14 @@ export function DishForm({
               return editingId === dish.id && isDesktop ? (
                 <li
                   key={dish.id}
-                  className="flex flex-col gap-2 rounded-[10px] bg-mist p-3"
+                  className="flex flex-col gap-2 rounded-[10px] bg-mist p-[10px] md:p-3"
                 >
                   {editForm}
                 </li>
               ) : (
               <li
                 key={dish.id}
-                className="group flex min-h-12 items-center gap-3 rounded-[10px] bg-mist px-3 py-2 transition-colors hover:bg-sage-100"
+                className="group flex min-h-12 items-center gap-3 rounded-[10px] bg-mist px-[10px] md:px-3 py-2 transition-colors hover:bg-sage-100"
                 onTouchStart={dish.isMine ? () => startLongPress(dish) : undefined}
                 onTouchEnd={dish.isMine ? cancelLongPress : undefined}
                 onTouchMove={dish.isMine ? cancelLongPress : undefined}

@@ -482,7 +482,7 @@ export function TasksPanel({
                     </button>
                   )}
                   <div
-                    className="relative flex items-center gap-2.5 bg-mist px-3 py-2.5"
+                    className="relative flex items-center gap-2.5 bg-mist px-[10px] md:px-3 py-2.5"
                     style={{
                       transform:
                         swipe?.key === task.key

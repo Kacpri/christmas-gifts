@@ -868,7 +868,7 @@ export function PlaylistPanel({ playlist }: { playlist: PlaylistPanelData }) {
                         </button>
                       )}
                       <div
-                        className="relative flex items-center gap-3 bg-mist px-3 py-2"
+                        className="relative flex items-center gap-3 bg-mist px-[10px] md:px-3 py-2"
                         style={{
                           transform:
                             swipe?.id === track.id
@@ -948,7 +948,7 @@ export function PlaylistPanel({ playlist }: { playlist: PlaylistPanelData }) {
                 );
               })}
               {pendingAdd && (
-                <li className="flex items-center gap-3 rounded-[10px] bg-mist px-3 py-2">
+                <li className="flex items-center gap-3 rounded-[10px] bg-mist px-[10px] md:px-3 py-2">
                   {pendingAdd.image ? (
                     <img
                       src={pendingAdd.image}

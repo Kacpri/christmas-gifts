@@ -796,7 +796,7 @@ function SortableWishItem({
       <li
         ref={setNodeRef}
         style={style}
-        className="flex flex-col gap-3 rounded-[10px] bg-mist p-3"
+        className="flex flex-col gap-3 rounded-[10px] bg-mist p-[10px] md:p-3"
       >
         <EditWishForm
           wish={wish}
@@ -820,7 +820,7 @@ function SortableWishItem({
     <li
       ref={setNodeRef}
       style={style}
-      className={`flex min-h-16 items-center gap-2 rounded-[10px] bg-mist p-3 transition-colors hover:bg-sage-100 ${
+      className={`flex min-h-16 items-center gap-2 rounded-[10px] bg-mist p-[10px] md:p-3 transition-colors hover:bg-sage-100 ${
         isDragging ? "relative z-10 opacity-50" : ""
       }`}
     >

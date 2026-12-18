@@ -753,7 +753,7 @@ function PanelCard({
         ...(enterDelay != null ? { animationDelay: `${enterDelay}ms` } : {}),
       }}
       className={`scroll-mt-[52px] rounded-2xl border shadow-[0_8px_24px_rgba(0,0,0,0.18)] md:scroll-mt-[61px] ${
-        compact ? "px-5 py-3.5" : "p-5"
+        compact ? "px-5 py-3.5" : "p-3 md:p-5"
       } ${
         isHole
           ? "border-dashed border-amber-400 bg-amber-50/60 opacity-60"
@@ -1095,7 +1095,7 @@ function wishNumberStyle(index: number): CSSProperties {
 
 function GiftWishRow({ wish, index }: { wish: Wish; index: number }) {
   const cardClass =
-    "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5 rounded-[14px] bg-surface p-3";
+    "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5 rounded-[14px] bg-surface p-[10px] md:p-3";
   const inner = (
     <>
       <div className="flex min-w-0 flex-col gap-1.5">
@@ -1157,7 +1157,7 @@ function capitalizeFirst(s: string) {
 
 function DashboardSkeleton() {
   return (
-    <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 px-5 pb-16 pt-4 md:pt-7">
+    <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 px-2 md:px-5 pb-16 pt-4 md:pt-7">
       <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
         <div className="h-64 animate-pulse rounded-[18px] bg-sage-150/60" />
         <div className="h-80 animate-pulse rounded-[18px] bg-sage-150/60" />
@@ -1955,7 +1955,7 @@ export function Dashboard({
 
   return (
     <main
-        className={`mx-auto flex w-full flex-1 flex-col gap-5 px-5 pb-16 pt-4 md:pt-7 ${
+        className={`mx-auto flex w-full flex-1 flex-col gap-5 px-2 md:px-5 pb-16 pt-4 md:pt-7 ${
         isTwoCol ? "max-w-[1200px]" : "max-w-[800px]"
       }`}
     >
@@ -1969,7 +1969,7 @@ export function Dashboard({
         <Countdown startsAt={party.startsAt} label={party.label} />
       </header>
       <div
-        className={`sticky top-0 z-30 -mx-5 -mt-3 flex h-[52px] items-center gap-1.5 bg-[#0d4024] px-3 transition-transform duration-200 dark:bg-[#061a13] md:hidden ${
+        className={`sticky top-0 z-30 -mx-2 md:-mx-5 -mt-3 flex h-[52px] items-center gap-1.5 bg-[#0d4024] px-3 transition-transform duration-200 dark:bg-[#061a13] md:hidden ${
           topBarHidden ? "-translate-y-full" : ""
         }`}
       >
@@ -2346,7 +2346,7 @@ export function Dashboard({
             ) : activeId ? (
               <section
                 style={{ height: heights[activeId] || undefined }}
-                className="flex flex-col overflow-hidden rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(0,0,0,0.18)] ring-2 ring-amber-300"
+                className="flex flex-col overflow-hidden rounded-2xl border border-line bg-surface p-3 md:p-5 shadow-[0_8px_24px_rgba(0,0,0,0.18)] ring-2 ring-amber-300"
               >
                 <div className="flex items-center gap-2">
                   <span aria-hidden className="shrink-0 text-muted">
