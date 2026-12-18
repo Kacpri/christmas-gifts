@@ -181,12 +181,24 @@ html.theme-switching *::after {
   scrollbar-color: var(--chat-scrollbar) transparent;
 }
 
-.chat-scroll.hide-bar {
-  scrollbar-width: none;
+.chat-msg-scroll {
+  scrollbar-color: transparent transparent;
 }
 
-.chat-scroll.hide-bar::-webkit-scrollbar {
-  display: none;
+.chat-msg-scroll.bar-visible {
+  scrollbar-color: var(--chat-scrollbar) transparent;
+}
+
+.chat-msg-scroll::-webkit-scrollbar-thumb {
+  background: transparent;
+}
+
+html[data-theme="dark"] .chat-msg-scroll::-webkit-scrollbar-thumb {
+  background: transparent;
+}
+
+.chat-msg-scroll.bar-visible::-webkit-scrollbar-thumb {
+  background: var(--chat-scrollbar);
 }
 
 .chat-fade {
