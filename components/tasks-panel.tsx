@@ -289,7 +289,6 @@ export function TasksPanel({
   const [editing, setEditing] = useState(false);
   const [doneOverrides, setDoneOverrides] = useState<Record<string, boolean>>({});
   const [swipe, setSwipe] = useState<{ key: string; delta: number } | null>(null);
-  const [openKey, setOpenKey] = useState<string | null>(null);
   const [contextMenu, setContextMenu] = useState<{
     x: number;
     y: number;
@@ -385,11 +384,10 @@ export function TasksPanel({
     giftAction(fd);
   }
 
-  function handleTouchStart(e: React.TouchEvent, key: string) {
+  function handleTouchStart(e: React.TouchEvent) {
     const t = e.touches[0];
     touchStart.current = { x: t.clientX, y: t.clientY };
     swipedRef.current = false;
-    if (openKey && openKey !== key) setOpenKey(null);
   }
 
   function handleTouchMove(e: React.TouchEvent, key: string) {
@@ -398,22 +396,18 @@ export function TasksPanel({
     const dx = t.clientX - touchStart.current.x;
     const dy = t.clientY - touchStart.current.y;
     if (Math.abs(dx) <= Math.abs(dy)) return;
-    if (openKey === key) {
-      const delta = Math.max(-64, Math.min(0, -64 + dx));
-      setSwipe({ key, delta });
-    } else if (dx < -10) {
+    if (dx < -10) {
       const clamped = Math.max(-80, dx);
       setSwipe({ key, delta: clamped });
     }
   }
 
   function handleTouchEnd(key: string) {
-    if (swipe?.key === key) {
-      if (openKey === key) {
-        if (swipe.delta > -32) setOpenKey(null);
-      } else if (swipe.delta < -40) {
-        setOpenKey(key);
+    if (swipe?.key === key && swipe.delta < -40) {
+      const task = tasks.tasks.find((t) => t.key === key);
+      if (task) {
         swipedRef.current = true;
+        confirmDelete(task);
       }
     }
     touchStart.current = null;
@@ -461,20 +455,12 @@ export function TasksPanel({
               !!task.deadline && !done && new Date(task.deadline) < new Date();
             const isExpanded = expandedKey === task.key;
             return (
-              <li
-                key={task.key}
-                className={`overflow-hidden rounded-[10px] bg-mist ${
-                  openKey === task.key ? "relative z-10" : ""
-                }`}
-              >
+              <li key={task.key} className="overflow-hidden rounded-[10px] bg-mist">
                 <div className="relative">
                   {task.kind === "manual" && (
                     <button
                       type="button"
-                      onClick={() => {
-                        confirmDelete(task);
-                        setOpenKey(null);
-                      }}
+                      onClick={() => confirmDelete(task)}
                       aria-label="Usuń zadanie"
                       className="absolute inset-y-0 right-0 flex w-16 items-center justify-center bg-danger text-white"
                     >
@@ -487,14 +473,10 @@ export function TasksPanel({
                       transform:
                         swipe?.key === task.key
                           ? `translateX(${swipe.delta}px)`
-                          : openKey === task.key
-                            ? "translateX(-64px)"
-                            : undefined,
+                          : undefined,
                     }}
                     onTouchStart={
-                      task.kind === "manual"
-                        ? (e) => handleTouchStart(e, task.key)
-                        : undefined
+                      task.kind === "manual" ? handleTouchStart : undefined
                     }
                     onTouchMove={
                       task.kind === "manual"
@@ -552,10 +534,6 @@ export function TasksPanel({
                     onClick={() => {
                       if (swipedRef.current) {
                         swipedRef.current = false;
-                        return;
-                      }
-                      if (openKey === task.key) {
-                        setOpenKey(null);
                         return;
                       }
                       toggleExpand(task.key);
@@ -742,10 +720,6 @@ export function TasksPanel({
 
       {actionError && (
         <p className="mt-3 text-sm font-medium text-danger">{actionError}</p>
-      )}
-
-      {openKey && (
-        <div className="fixed inset-0 z-5" onClick={() => setOpenKey(null)} />
       )}
 
       {contextMenu && (

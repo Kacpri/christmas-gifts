@@ -134,7 +134,6 @@ export function PlaylistPanel({ playlist }: { playlist: PlaylistPanelData }) {
   const sourceRef = useRef<AudioBufferSourceNode | null>(null);
   const previewSeq = useRef(0);
   const [swipe, setSwipe] = useState<{ id: number; delta: number } | null>(null);
-  const [openId, setOpenId] = useState<number | null>(null);
   const [contextMenu, setContextMenu] = useState<{
     x: number;
     y: number;
@@ -354,11 +353,10 @@ export function PlaylistPanel({ playlist }: { playlist: PlaylistPanelData }) {
     });
   }
 
-  function handleTouchStart(e: React.TouchEvent, id: number) {
+  function handleTouchStart(e: React.TouchEvent) {
     const t = e.touches[0];
     touchStart.current = { x: t.clientX, y: t.clientY };
     swipedRef.current = false;
-    if (openId != null && openId !== id) setOpenId(null);
   }
 
   function handleTouchMove(e: React.TouchEvent, id: number) {
@@ -367,22 +365,18 @@ export function PlaylistPanel({ playlist }: { playlist: PlaylistPanelData }) {
     const dx = t.clientX - touchStart.current.x;
     const dy = t.clientY - touchStart.current.y;
     if (Math.abs(dx) <= Math.abs(dy)) return;
-    if (openId === id) {
-      const delta = Math.max(-64, Math.min(0, -64 + dx));
-      setSwipe({ id, delta });
-    } else if (dx < -10) {
+    if (dx < -10) {
       const clamped = Math.max(-80, dx);
       setSwipe({ id, delta: clamped });
     }
   }
 
   function handleTouchEnd(id: number) {
-    if (swipe?.id === id) {
-      if (openId === id) {
-        if (swipe.delta > -32) setOpenId(null);
-      } else if (swipe.delta < -40) {
-        setOpenId(id);
+    if (swipe?.id === id && swipe.delta < -40) {
+      const track = playlist.tracks.find((t) => t.id === id);
+      if (track) {
         swipedRef.current = true;
+        handleRemove(track);
       }
     }
     touchStart.current = null;
@@ -849,18 +843,13 @@ export function PlaylistPanel({ playlist }: { playlist: PlaylistPanelData }) {
                 return (
                   <li
                     key={track.id}
-                    className={`overflow-hidden rounded-[10px] bg-mist ${
-                      openId === track.id ? "relative z-10" : ""
-                    }`}
+                    className="overflow-hidden rounded-[10px] bg-mist"
                   >
                     <div className="relative">
                       {canDelete && (
                         <button
                           type="button"
-                          onClick={() => {
-                            handleRemove(track);
-                            setOpenId(null);
-                          }}
+                          onClick={() => handleRemove(track)}
                           aria-label={`Usuń ${track.name}`}
                           className="absolute inset-y-0 right-0 flex w-16 items-center justify-center bg-danger text-white"
                         >
@@ -873,15 +862,9 @@ export function PlaylistPanel({ playlist }: { playlist: PlaylistPanelData }) {
                           transform:
                             swipe?.id === track.id
                               ? `translateX(${swipe.delta}px)`
-                              : openId === track.id
-                                ? "translateX(-64px)"
-                                : undefined,
+                              : undefined,
                         }}
-                        onTouchStart={
-                          canDelete
-                            ? (e) => handleTouchStart(e, track.id)
-                            : undefined
-                        }
+                        onTouchStart={canDelete ? handleTouchStart : undefined}
                         onTouchMove={
                           canDelete
                             ? (e) => handleTouchMove(e, track.id)
@@ -986,10 +969,6 @@ export function PlaylistPanel({ playlist }: { playlist: PlaylistPanelData }) {
             Organizator nie utworzył jeszcze wspólnej playlisty.
           </div>
         )
-      )}
-
-      {openId != null && (
-        <div className="fixed inset-0 z-5" onClick={() => setOpenId(null)} />
       )}
 
       {contextMenu && (
